@@ -77,6 +77,15 @@ docker build -t tollbit .
 docker run -p 8000:8000 -v tollbit-data:/app/data tollbit
 ```
 
+### VPS propria (Ubuntu/Debian) - recomendado com dominio
+1. Aponte o DNS do dominio (registro A) para o IP da VPS.
+2. Suba o codigo no GitHub e clone na VPS (ou envie via scp).
+3. Na pasta do projeto:
+   `sudo bash deploy.sh seudominio.com seu@email.com`
+   O script instala Docker + Caddy, configura HTTPS automatico
+   (Let's Encrypt) e sobe a aplicacao.
+4. Site no ar em https://seudominio.com (admin em /admin).
+
 ### Render (free tier)
 1. Suba o repo para o GitHub.
 2. No Render: New > Blueprint > conecte o repo.

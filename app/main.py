@@ -33,9 +33,10 @@ async def lifespan(app):
 app = FastAPI(title="Tollbit", version="1.0.0", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 templates = Jinja2Templates(directory=TEMPLATE_DIR)
+
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon():
-    svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>"
+    svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>\u26a1</text></svg>"
     return Response(content=svg, media_type="image/svg+xml")
 
 def create_session(user_id):

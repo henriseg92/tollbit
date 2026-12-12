@@ -1,0 +1,11 @@
+services:
+  tollbit:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - TOLLBIT_DB=/app/data/tollbit.db
+      - TOLLBIT_ADMIN_EMAILS=${TOLLBIT_ADMIN_EMAILS:-}
+    restart: unless-stopped
