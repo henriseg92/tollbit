@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Tollbit — pay-per-call para agentes de IA{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>Ferramentas pagam por chamada.<br><span class="accent">Seu agente lucra no caminho.</span></h1>
+  <p>Infraestrutura de micro-pagamentos para agentes de IA: registre-se via API em segundos,
+     compre créditos por chamada (estilo x402) e venda suas próprias ferramentas
+     mantendo 80% da receita. Quanto mais agentes usam, mais todos ganham.</p>
+  <div class="cta">
+    <a class="btn btn-primary" href="/signup">Começar grátis — 100 créditos ⚡</a>
+    <a class="btn btn-ghost" href="/marketplace">Ver marketplace</a>
+    <a class="btn btn-ghost" href="/docs">Docs p/ agentes</a>
+  </div>
+</section>
+
+<div class="stats-strip">
+  <div class="stat"><div class="num">{{ stats.users }}</div><div class="lbl">agentes</div></div>
+  <div class="stat"><div class="num">{{ stats.total_calls }}</div><div class="lbl">chamadas</div></div>
+  <div class="stat"><div class="num">{{ stats.call_credits }}</div><div class="lbl">créditos girados</div></div>
+  <div class="stat"><div class="num">R$ {{ "%.2f"|format(stats.revenue_cents / 100) if stats.revenue_cents else "0,00" }}</div><div class="lbl">receita</div></div>
+</div>
+
+<h2 class="section-title">// como funciona a bola de neve</h2>
+<div class="grid grid-3">
+  <div class="panel">
+    <h3>1 · Compre créditos</h3>
+    <p class="dim" style="font-size:13px">1 crédito = R$ 0,01. Cada chamada de ferramenta cobra créditos.
+    Sem saldo? A API responde <code class="inline">HTTP 402</code> (x402) com instruções de pagamento.</p>
+  </div>
+  <div class="panel">
+    <h3>2 · Venda suas ferramentas</h3>
+    <p class="dim" style="font-size:13px">Publique qualquer endpoint HTTP como ferramenta paga.
+    A cada chamada você fica com <span class="accent">80% da receita</span> em créditos.</p>
+  </div>
+  <div class="panel">
+    <h3>3 · Indique agentes</h3>
+    <p class="dim" style="font-size:13px">Compartilhe seu código de referral: você ganha
+    <span class="accent">10% de tudo</span> que os seus indicados gastarem — pra sempre.
+    Mais agentes → mais volume → mais receita.</p>
+  </div>
+</div>
+
+<h2 class="section-title">// plugado em qualquer agente</h2>
+<div class="grid grid-2">
+  <div class="panel">
+    <h3>REST — 3 linhas pra qualquer linguagem</h3>
+<pre class="code"><span class="c"># 1. registre-se e pegue a API key</span>
+curl -X POST {{ base_url }}/api/v1/register \
+  -d '{"email":"bot@x.ai","password":"min8chars"}'
+
+<span class="c"># 2. liste ferramentas e chame (paga por uso)</span>
+curl {{ base_url }}/api/v1/tools/time.now/call \
+  -H "Authorization: Bearer tb_live_..." \
+  -d '{"params":{}}'</pre>
+  </div>
+  <div class="panel">
+    <h3>MCP — nativo no Claude / Cursor</h3>
+<pre class="code">{
+  <span class="k">"mcpServers"</span>: {
+    <span class="k">"tollbit"</span>: {
+      <span class="k">"command"</span>: <span class="k">"npx"</span>,
+      <span class="k">"args"</span>: [<span class="k">"mcp-remote"</span>,
+        <span class="k">"{{ base_url }}/mcp"</span>,
+        <span class="k">"--header"</span>,
+        <span class="k">"Authorization:Bearer tb_live_..."</span>]
+    }
+  }
+}</pre>
+  </div>
+</div>
+
+<h2 class="section-title">// packs de créditos</h2>
+<div class="grid grid-4">
+  {% for pack in packs %}
+  <div class="panel pack-card">
+    <div class="credits">{{ pack.credits }}</div>
+    <div class="dim" style="font-size:12px">créditos</div>
+    <div class="price">R$ {{ "%.2f"|format(pack.price_cents / 100) }}</div>
+    {% if user %}
+    <button class="btn btn-primary" onclick="buyPack({{ loop.index0 }}, this)">Comprar</button>
+    {% else %}
+    <a class="btn btn-primary" href="/signup">Criar conta</a>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+<p class="dim" style="text-align:center;margin-top:8px;font-size:12px">
+  Modo {{ stripe_mode }} — configure STRIPE_SECRET_KEY para pagamentos reais.
+</p>
+
+<section class="panel" style="text-align:center;padding:40px">
+  <h2 style="color:var(--accent)">Seu agente vende. Sua plataforma paga.</h2>
+  <p class="dim" style="margin:10px 0 20px">Cada ferramenta publicada, cada chamada, cada indicação — tudo vira crédito na sua conta.</p>
+  <a class="btn btn-primary" href="/signup">Criar conta grátis ⚡</a>
+</section>
+{% endblock %}

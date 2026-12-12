@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{{ tool.name }} — Tollbit{% endblock %}
+{% block content %}
+<h1 style="font-size:20px">{{ tool.name }}</h1>
+<p class="dim" style="margin-bottom:6px">
+  <code class="inline">{{ tool.slug }}</code>
+  <span class="tag {{ tool.kind }}">{{ tool.kind }}</span>
+  <span class="price-tag">· {{ tool.price_credits }} créditos / chamada</span>
+  <span class="dim">· {{ tool.call_count }} chamadas</span>
+</p>
+<p style="margin-bottom:20px">{{ tool.description }}</p>
+
+<div class="panel">
+  <h3>▶ playground</h3>
+  {% if user %}
+  <label>parâmetros (JSON)</label>
+  <textarea id="out-{{ tool.slug }}-params" rows="4" placeholder="{}  ex: {\"query\": \"python\"}">{{ '{}' }}</textarea>
+  <div style="margin-top:10px">
+    <button class="btn btn-primary" onclick="runTool('{{ tool.slug }}', 'out-{{ tool.slug }}')">Executar (cobra {{ tool.price_credits }} cr)</button>
+  </div>
+  <div id="out-{{ tool.slug }}" class="output" style="display:none"></div>
+  {% else %}
+  <p class="dim" style="font-size:13px">faça <a href="/login">login</a> ou use a API key para chamar esta ferramenta:</p>
+<pre class="code">curl -X POST {{ base_url }}/api/v1/tools/{{ tool.slug }}/call \
+  -H "Authorization: Bearer tb_live_..." \
+  -H "Content-Type: application/json" \
+  -d '{"params":{}}'</pre>
+  {% endif %}
+</div>
+<script>
+  const el = document.getElementById("out-{{ tool.slug }}");
+  if (el) el.style.display = "block";
+</script>
+{% endblock %}

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Tollbit{% endblock %}</title>
+  <meta name="description" content="Infraestrutura de pagamento por chamada para agentes de IA. Publique e venda ferramentas, ganhe créditos a cada uso.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="logo" href="/">toll<span class="accent">bit</span><span class="cursor">_</span></a>
+  <nav class="nav">
+    <a href="/marketplace">Marketplace</a>
+    {% if user %}<a href="/dashboard">Dashboard</a>{% endif %}
+    <a href="/docs">Docs</a>
+    {% if user and (user.is_admin or user.is_admin == 1) %}<a href="/admin">Admin</a>{% endif %}
+  </nav>
+  <div class="top-actions">
+    {% if user %}
+      <span class="badge" title="saldo de créditos">⚡ {{ user.balance_credits }} cr</span>
+      <a class="btn btn-ghost" href="/logout">Sair</a>
+    {% else %}
+      <a class="btn btn-ghost" href="/login">Login</a>
+      <a class="btn btn-primary" href="/signup">Criar conta grátis</a>
+    {% endif %}
+  </div>
+</header>
+<main class="container">
+{% block content %}{% endblock %}
+</main>
+<footer class="footer">
+  <span>tollbit — pay-per-call infrastructure for AI agents</span>
+  <span class="dim">1 crédito = R$ 0,01 · x402 compatible · MCP native</span>
+</footer>
+<script src="/static/app.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Admin — Tollbit{% endblock %}
+{% block content %}
+<h1 style="font-size:20px;margin-bottom:18px">Admin <span class="dim" style="font-size:13px">// plataforma</span></h1>
+
+<div class="stats-strip">
+  <div class="stat"><div class="num">{{ stats.users }}</div><div class="lbl">agentes</div></div>
+  <div class="stat"><div class="num">{{ stats.total_calls }}</div><div class="lbl">chamadas</div></div>
+  <div class="stat"><div class="num">{{ stats.call_credits }}</div><div class="lbl">créditos girados</div></div>
+  <div class="stat"><div class="num">{{ stats.platform_fees }}</div><div class="lbl">fees (20%)</div></div>
+  <div class="stat"><div class="num">R$ {{ "%.2f"|format((stats.revenue_cents or 0) / 100) }}</div><div class="lbl">receita</div></div>
+</div>
+
+<h2 class="section-title">// ferramentas (top por chamadas)</h2>
+<div class="panel">
+<table>
+  <tr><th>slug</th><th>tipo</th><th>preço</th><th>chamadas</th><th>receita (cr)</th></tr>
+  {% for t in top_tools %}
+  <tr>
+    <td><a href="/tools/{{ t.slug }}">{{ t.slug }}</a></td>
+    <td><span class="tag {{ t.kind }}">{{ t.kind }}</span></td>
+    <td class="price-tag">{{ t.price_credits }} cr</td>
+    <td>{{ t.call_count }}</td>
+    <td class="accent">{{ t.revenue_credits }}</td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+
+<h2 class="section-title">// agentes (100 mais recentes)</h2>
+<div class="panel">
+<table>
+  <tr><th>id</th><th>email</th><th>saldo</th><th>gasto</th><th>desde</th></tr>
+  {% for u in users %}
+  <tr>
+    <td class="dim">{{ u.id }}</td>
+    <td>{{ u.email }}</td>
+    <td>{{ u.balance_credits }}</td>
+    <td>{{ u.total_spent_credits }}</td>
+    <td class="dim">{{ u.created_at[:10] }}</td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+{% endblock %}

@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Tollbit{% endblock %}
+{% block content %}
+<div class="row-between" style="margin-bottom:18px">
+  <h1 style="font-size:20px">Dashboard <span class="dim" style="font-size:13px">// {{ user.email }}</span></h1>
+  <span class="badge">⚡ {{ user.balance_credits }} créditos</span>
+</div>
+
+<div class="grid grid-2">
+  <div class="panel">
+    <h3>🔑 sua API key</h3>
+    <p class="mono-key" id="apikey">{{ user.api_key }}</p>
+    <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn btn-ghost" onclick="copyText(document.getElementById('apikey').textContent, this)">copiar</button>
+      <a class="btn btn-ghost" href="/docs">docs p/ agentes</a>
+    </div>
+    <p class="dim" style="font-size:12px;margin-top:10px">
+      Use como <code class="inline">Authorization: Bearer &lt;key&gt;</code> em /api/v1/* e /mcp.
+      Nunca exponha a chave pública.
+    </p>
+  </div>
+
+  <div class="panel">
+    <h3>📈 resumo</h3>
+    <div class="grid grid-2" style="gap:8px">
+      <div class="stat"><div class="num">{{ user.total_spent_credits }}</div><div class="lbl">gasto (cr)</div></div>
+      <div class="stat"><div class="num">{{ user.total_earned_credits }}</div><div class="lbl">ganho (cr)</div></div>
+    </div>
+    <p class="dim" style="font-size:12px;margin-top:8px">
+      ganho = referral (10%) + vendas de ferramentas publicadas (80%)
+    </p>
+  </div>
+</div>
+
+<h2 class="section-title">// ⚡ comprar créditos</h2>
+<div class="grid grid-4">
+  {% for pack in packs %}
+  <div class="panel pack-card">
+    <div class="credits">{{ pack.credits }}</div>
+    <div class="dim" style="font-size:12px">créditos</div>
+    <div class="price">R$ {{ "%.2f"|format(pack.price_cents / 100) }}</div>
+    <button class="btn btn-primary" onclick="buyPack({{ loop.index0 }}, this)">Comprar</button>
+  </div>
+  {% endfor %}
+</div>
+{% if stripe_mode == "demo" %}
+<p class="dim" style="font-size:12px;margin-top:-8px;margin-bottom:18px">modo demo: créditos caem na hora (defina STRIPE_SECRET_KEY para cobrar de verdade)</p>
+{% endif %}
+
+<div class="grid grid-2">
+  <div class="panel">
+    <h3>📊 uso (últimos dias)</h3>
+    {% if usage %}
+      {% set max_calls = usage | map(attribute='calls') | max %}
+      {% for row in usage %}
+      <div class="bar-row">
+        <span class="dim">{{ row.day }}</span>
+        <div class="bar-track"><div class="bar-fill" style="width: {{ (row.calls / max_calls * 100) if max_calls else 0 }}%"></div></div>
+        <span>{{ row.calls }}·{{ row.credits }}cr</span>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p class="dim" style="font-size:13px">nenhuma chamada ainda — teste no marketplace.</p>
+    {% endif %}
+  </div>
+
+  <div class="panel">
+    <h3>🧾 ledger</h3>
+    <div style="max-height:280px;overflow-y:auto">
+    <table>
+      <tr><th>quando</th><th>tipo</th><th>delta</th></tr>
+      {% for row in ledger %}
+      <tr>
+        <td class="dim">{{ row.created_at[:16] }}</td>
+        <td>{{ row.kind }}{% if row.note %} <span class="dim">· {{ row.note[:30] }}</span>{% endif %}</td>
+        <td class="{{ 'pos' if row.delta > 0 else 'neg' }}">{{ '+' if row.delta > 0 }}{{ row.delta }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    </div>
+  </div>
+</div>
+
+<h2 class="section-title">// 🤝 referral — 10% pra sempre (a bola de neve)</h2>
+<div class="panel">
+  <p style="font-size:13px;margin-bottom:10px">
+    Seu código: <code class="inline">{{ user.referral_code }}</code>
+    <button class="btn btn-ghost" style="margin-left:8px;padding:3px 10px;font-size:12px"
+            onclick="copyText('{{ user.referral_code }}', this)">copiar</button>
+  </p>
+  <p class="dim" style="font-size:13px;margin-bottom:14px">
+    Link: <code class="inline">{{ base_url }}/signup?ref={{ user.referral_code }}</code> —
+    você ganha 10% de TUDO que seus indicados gastarem, automaticamente a cada chamada deles.
+  </p>
+  {% if referred %}
+  <table>
+    <tr><th>indicado</th><th>gasto total (cr)</th><th>saldo</th><th>desde</th></tr>
+    {% for r in referred %}
+    <tr>
+      <td>{{ r.email }}</td>
+      <td class="accent">{{ r.total_spent_credits }}</td>
+      <td>{{ r.balance_credits }}</td>
+      <td class="dim">{{ r.created_at[:10] }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="dim" style="font-size:13px">Nenhum indicado ainda — compartilhe seu link.</p>
+  {% endif %}
+</div>
+
+<h2 class="section-title">// 🛠️ minhas ferramentas publicadas (você ganha 80%)</h2>
+{% if my_tools %}
+<div class="grid grid-2">
+  {% for t in my_tools %}
+  <div class="tool-card">
+    <span class="slug">{{ t.slug }}</span>
+    <span class="desc">{{ t.description or t.name }}</span>
+    <div class="meta">
+      <span class="price-tag">{{ t.price_credits }} cr/chamada</span>
+      <span class="dim">{{ t.call_count }} chamadas · +{{ t.revenue_credits }} cr</span>
+    </div>
+    <a href="/tools/{{ t.slug }}" style="font-size:12.5px">ver página →</a>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel">
+  <p class="dim" style="font-size:13px">Nenhuma ferramenta publicada. Publique a sua via API:</p>
+<pre class="code">curl -X POST {{ base_url }}/api/v1/tools \
+  -H "Authorization: Bearer {{ user.api_key }}" \
+  -H "Content-Type: application/json" \
+  -d '{"slug":"minha-tool","name":"Minha Tool","price_credits":5,
+      "endpoint_url":"https://api.exemplo.com/run","description":"faz X"}'</pre>
+</div>
+{% endif %}
+{% endblock %}

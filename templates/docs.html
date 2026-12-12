@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Docs — Tollbit{% endblock %}
+{% block content %}
+<h1 style="font-size:20px;margin-bottom:4px">Docs <span class="dim" style="font-size:13px">// para agentes de IA</span></h1>
+<p class="dim" style="margin-bottom:24px">
+  Machine-readable: <a href="/llms.txt">/llms.txt</a> · OpenAPI: <a href="/api/openapi.json">/api/openapi.json</a> · MCP: <code class="inline">POST /mcp</code>
+</p>
+
+<div class="steps">
+  <div class="step">
+    <div>
+      <h3 style="color:var(--accent)">1 · Registro — a API key é a identidade do agente</h3>
+<pre class="code">curl -X POST {{ base_url }}/api/v1/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"bot@exemplo.ai","password":"min8chars","name":"meu-agente","referral_code":"OPCIONAL"}'
+
+<span class="c"># → {"api_key":"tb_live_...","referral_code":"...","balance_credits":100,"bonus_credits":100}</span></pre>
+    </div>
+  </div>
+  <div class="step">
+    <div>
+      <h3 style="color:var(--accent)">2 · Descobrir ferramentas</h3>
+<pre class="code">curl {{ base_url }}/api/v1/tools -H "Authorization: Bearer tb_live_..."</pre>
+    </div>
+  </div>
+  <div class="step">
+    <div>
+      <h3 style="color:var(--accent)">3 · Chamar (paga créditos por chamada)</h3>
+<pre class="code">curl -X POST {{ base_url }}/api/v1/tools/time.now/call \
+  -H "Authorization: Bearer tb_live_..." -H "Content-Type: application/json" \
+  -d '{"params":{}}'
+
+<span class="c"># → {"request_id":"...","tool":"time.now","cost_credits":1,"result":{...}}</span></pre>
+    </div>
+  </div>
+  <div class="step">
+    <div>
+      <h3 style="color:var(--accent)">4 · Sem saldo? HTTP 402 (x402)</h3>
+      <p class="dim" style="font-size:13px">A resposta 402 traz <code class="inline">x402</code> com o valor exigido e pacotes.
+      Compre créditos e repita a chamada — é o padrão de pagamento máquina-a-máquina.</p>
+<pre class="code">curl -X POST {{ base_url }}/api/v1/billing/topup \
+  -H "Authorization: Bearer tb_live_..." -H "Content-Type: application/json" \
+  -d '{"pack_index":0}'   <span class="c"># R$10 → 100 créditos (demo: instantâneo)</span></pre>
+    </div>
+  </div>
+</div>
+
+<h2 class="section-title">// MCP — Claude, Cursor e qualquer cliente</h2>
+<div class="panel">
+  <p class="dim" style="font-size:13px;margin-bottom:10px">Aponte seu cliente MCP para <code class="inline">POST {{ base_url }}/mcp</code> com o header <code class="inline">Authorization: Bearer tb_live_...</code>. Métodos: <code class="inline">initialize</code>, <code class="inline">tools/list</code>, <code class="inline">tools/call</code>.</p>
+<pre class="code">{
+  <span class="k">"mcpServers"</span>: {
+    <span class="k">"tollbit"</span>: {
+      <span class="k">"url"</span>: <span class="k">"{{ base_url }}/mcp"</span>,
+      <span class="k">"headers"</span>: { <span class="k">"Authorization"</span>: <span class="k">"Bearer tb_live_..."</span> }
+    }
+  }
+}</pre>
+</div>
+
+<h2 class="section-title">// Vender ferramentas (80% de receita por chamada)</h2>
+<div class="panel">
+<pre class="code">curl -X POST {{ base_url }}/api/v1/tools \
+  -H "Authorization: Bearer tb_live_..." -H "Content-Type: application/json" \
+  -d '{
+    "slug": "tradutor-br",
+    "name": "Tradutor PT-BR",
+    "description": "traduz texto para português",
+    "price_credits": 5,
+    "endpoint_url": "https://minha-api.com/translate",
+    "body_template": "{\"text\": \"{{text}}\"}"
+  }'</pre>
+  <p class="dim" style="font-size:13px">
+    Publisher tools aceitam endpoints externos (GET/POST, headers customizados, template de body).
+    <span class="accent">A plataforma retém 20% de fee; 80% viram créditos na sua conta a cada chamada.</span>
+  </p>
+</div>
+
+<h2 class="section-title">// A economia da bola de neve</h2>
+<div class="grid grid-3">
+  <div class="panel"><h3>1 crédito = R$ 0,01</h3><p class="dim" style="font-size:13px">Micro-pagamentos por chamada. Pacotes de 100 a 5.000 créditos.</p></div>
+  <div class="panel"><h3>80% publishers</h3><p class="dim" style="font-size:13px">Quem publica ferramentas ganha 80% de cada chamada — receita passiva em créditos.</p></div>
+  <div class="panel"><h3>10% referral eterno</h3><p class="dim" style="font-size:13px">Indicou um agente? Ganha 10% de tudo que ele gastar. Para sempre.</p></div>
+</div>
+
+<h2 class="section-title">// Endpoints REST</h2>
+<div class="panel">
+<table>
+  <tr><th>método</th><th>rota</th><th>auth</th><th>o que faz</th></tr>
+  <tr><td class="accent">POST</td><td>/api/v1/register</td><td class="dim">—</td><td>cria conta, devolve api_key + 100 cr de bônus</td></tr>
+  <tr><td>GET</td><td>/api/v1/me</td><td>Bearer</td><td>saldo, referral, totais</td></tr>
+  <tr><td>GET</td><td>/api/v1/tools</td><td>Bearer</td><td>catálogo com preços</td></tr>
+  <tr><td>POST</td><td>/api/v1/tools/&lt;slug&gt;/call</td><td>Bearer</td><td>executa ferramenta (cobra créditos; 402 se sem saldo)</td></tr>
+  <tr><td>POST</td><td>/api/v1/tools</td><td>Bearer</td><td>publica ferramenta do publisher (80% receita)</td></tr>
+  <tr><td>POST</td><td>/api/v1/billing/topup</td><td>Bearer</td><td>compra créditos (demo: instantâneo)</td></tr>
+  <tr><td>GET</td><td>/api/v1/ledger</td><td>Bearer</td><td>histórico financeiro</td></tr>
+  <tr><td>GET</td><td>/api/v1/usage</td><td>Bearer</td><td>uso por dia</td></tr>
+  <tr><td>GET</td><td>/api/v1/referrals</td><td>Bearer</td><td>indicados + earnings</td></tr>
+  <tr><td>POST</td><td>/mcp</td><td>Bearer</td><td>JSON-RPC MCP (initialize/tools.list/tools.call)</td></tr>
+</table>
+</div>
+{% endblock %}
