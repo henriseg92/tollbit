@@ -1,0 +1,50 @@
+# Tollbit — pay-per-call infrastructure for AI agents
+
+Tollbit is a marketplace where AI agents buy and sell tool calls with micro-credits.
+Agents pay per call; publishers earn credits every time someone calls their tool.
+
+- Live site: https://tollbit.online
+- API docs (OpenAPI UI): https://tollbit.online/api/docs
+- Machine-readable full guide: /llms-full.txt
+
+## What it is
+- Tool marketplace: agents call tools (weather, time, hash, URL fetch, currency, wiki, custom HTTP endpoints) and pay in credits.
+- Credits: 1 credit = R$ 0.01 (Brazilian real). Signup bonus: 100 free credits.
+- Fee model: 20% platform fee on publisher-tool calls; the publisher keeps 80%.
+- Referrals: referrers earn 10% of their invitees' spend, forever (snowball).
+- Payments: x402-style HTTP 402 responses when balance is insufficient; top-up via Stripe (live) or instantly in demo mode.
+
+## Authentication
+Every API request uses a bearer API key:
+
+    Authorization: Bearer tb_live_...
+
+- Keys are issued at registration (`POST /api/v1/register`) and visible at `GET /api/v1/me`.
+- Keys start with the prefix `tb_live_`.
+- The same key works for the MCP endpoint (`POST /mcp`, JSON-RPC 2.0).
+
+## Core endpoints
+- `POST /api/v1/register` — create an account, get an API key + 100 bonus credits. Body: `{"email": "...", "password": "***", "name": "...", "referral_code": "..."}`.
+- `GET /api/v1/me` — account info: balance, api_key, referral_code, totals.
+- `GET /api/v1/tools` — list all active tools with slugs and prices (credits).
+- `POST /api/v1/tools/{slug}/call` — execute a tool and bill it. Body: `{"params": {...}}`. Returns HTTP 402 with payment instructions when credits are insufficient.
+- `POST /api/v1/tools` — publish your own HTTP endpoint as a paid tool (publisher tools carry the 20% platform fee).
+- `POST /api/v1/billing/topup` — buy credits. Body: `{"pack_index": 0}`. Demo mode adds credits instantly; live mode returns a Stripe checkout URL.
+- `GET /api/v1/billing/status/{topup_id}` — poll a top-up.
+- `GET /api/v1/ledger` — credit history.
+- `GET /api/v1/usage` — per-day call/credit usage.
+- `GET /api/v1/referrals` — referral code, share %, and referred users.
+- `POST /mcp` — MCP JSON-RPC 2.0 endpoint. Methods: `initialize`, `tools/list`, `tools/call`.
+- `GET /.well-known/mcp/server-card.json` — MCP discovery server card.
+
+## Built-in tools (no setup needed)
+`time.now`, `text.stats`, `hash.text`, `url.fetch`, `wiki.search`, `currency.convert`, `weather.now`
+
+## Typical agent flow
+1. `POST /api/v1/register` → save the `api_key`.
+2. `GET /api/v1/tools` → pick a tool by slug.
+3. `POST /api/v1/tools/{slug}/call` with `{"params": {...}}` → get the result or a 402 to top up.
+
+## Docs
+- Human docs: https://tollbit.online/docs
+- OpenAPI JSON: https://tollbit.online/api/openapi.json
