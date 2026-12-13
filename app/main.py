@@ -14,6 +14,8 @@ from app import security
 from app import billing
 from app import mcp
 from app import tools_builtin
+from app import i18n
+from app import currency
 from app.config import TOPUP_PACKS, STRIPE_MODE, PLATFORM_FEE_PCT, REFERRAL_SHARE_PCT, SIGNUP_BONUS_CREDITS
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -33,6 +35,19 @@ async def lifespan(app):
 app = FastAPI(title="Tollbit", version="1.0.0", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 templates = Jinja2Templates(directory=TEMPLATE_DIR)
+# global helpers available to every template (locale/currency/t come from render())
+templates.env.globals["lang_options"] = i18n.lang_options()
+templates.env.globals["currency_options"] = currency.currency_options()
+
+
+@app.middleware("http")
+async def i18n_middleware(request, call_next):
+    """Resolve UI locale + currency once per request and expose them via
+    request.state so every template/route can render translated prices."""
+    session_user = get_session_user(request)
+    request.state.locale = i18n.get_locale(request, session_user)
+    request.state.currency = currency.detect_currency(request)
+    return await call_next(request)
 
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon():
@@ -73,7 +88,45 @@ def tool_by_slug(slug):
     return one("SELECT * FROM tools WHERE slug = ? AND active = 1", (slug,))
 
 def render(request, name, **ctx):
+    locale = getattr(request.state, "locale", "en")
+    cur = getattr(request.state, "currency", "USD")
+    ctx.setdefault("locale", locale)
+    ctx.setdefault("currency", cur)
+    ctx.setdefault("t", lambda key, **kw: i18n.t(locale, key, **kw))
+    ctx.setdefault("fmt_price", lambda credits: currency.format_price(credits, cur))
+    ctx.setdefault("fmt_price_brl", lambda cents: currency.format_price_from_brl(cents, cur))
     return templates.TemplateResponse(request, name, ctx)
+
+
+# ---------- language / currency selectors ----------
+@app.get("/lang/{code}")
+async def set_lang(request: Request, code: str):
+    """Set the `lang` cookie (and persist it for logged-in users), then go back."""
+    resolved = i18n.normalize(code) or "en"
+    target = request.headers.get("referer") or "/"
+    if not target.startswith("http"):
+        target = "/"
+    resp = RedirectResponse(target, status_code=303)
+    resp.set_cookie(i18n.LANG_COOKIE, resolved, max_age=60 * 60 * 24 * 365, samesite="lax")
+    user = get_session_user(request)
+    if user:
+        execute("UPDATE users SET locale = ? WHERE id = ?", (resolved, user["id"]))
+    return resp
+
+
+@app.get("/cur/{code}")
+async def set_cur(request: Request, code: str):
+    """Set the `cur` cookie (and persist it for logged-in users), then go back."""
+    resolved = currency._norm(code) or "USD"
+    target = request.headers.get("referer") or "/"
+    if not target.startswith("http"):
+        target = "/"
+    resp = RedirectResponse(target, status_code=303)
+    resp.set_cookie(currency.CUR_COOKIE, resolved, max_age=60 * 60 * 24 * 365, samesite="lax")
+    user = get_session_user(request)
+    if user:
+        execute("UPDATE users SET currency = ? WHERE id = ?", (resolved, user["id"]))
+    return resp
 
 def x402_response(user, tool):
     price = int(tool["price_credits"])
@@ -209,7 +262,8 @@ async def login(request: Request):
     password = str(form.get("password", ""))
     user = one("SELECT * FROM users WHERE email = ?", (email,))
     if not user or not security.verify_password(password, user["password_hash"]):
-        return render(request, "login.html", user=None, error="E-mail ou senha incorretos.")
+        locale = getattr(request.state, "locale", "en")
+        return render(request, "login.html", user=None, error=i18n.t(locale, "err.login_invalid"))
     token = create_session(user["id"])
     resp = RedirectResponse("/dashboard", status_code=303)
     resp.set_cookie(SESSION_COOKIE, token, max_age=SESSION_TTL_SECONDS, httponly=True, samesite="lax")
@@ -226,10 +280,11 @@ async def signup(request: Request):
     password = str(form.get("password", ""))
     name = str(form.get("name", "")).strip() or None
     ref_code = str(form.get("referral_code", "")).strip().upper()
+    locale = getattr(request.state, "locale", "en")
     if not email or not password or len(password) < 8:
-        return render(request, "signup.html", user=None, error="Precisa de e-mail valido e senha com 8+ caracteres.", ref=ref_code)
+        return render(request, "signup.html", user=None, error=i18n.t(locale, "err.signup_invalid"), ref=ref_code)
     if one("SELECT id FROM users WHERE email = ?", (email,)):
-        return render(request, "signup.html", user=None, error="E-mail ja cadastrado. Faca login.", ref=ref_code)
+        return render(request, "signup.html", user=None, error=i18n.t(locale, "err.signup_exists"), ref=ref_code)
     referrer = one("SELECT id FROM users WHERE referral_code = ?", (ref_code,)) if ref_code else None
     pw = security.hash_password(password)
     key = security.new_api_key()

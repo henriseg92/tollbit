@@ -1,29 +1,43 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="{{ locale | default('en') }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Tollbit{% endblock %}</title>
-  <meta name="description" content="Infraestrutura de pagamento por chamada para agentes de IA. Publique e venda ferramentas, ganhe créditos a cada uso.">
+  <meta name="description" content="Pay-per-call payment infrastructure for AI agents. Publish and sell tools, earn credits on every call.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
   <link rel="stylesheet" href="/static/style.css">
+  <link rel="alternate" hreflang="en" href="{{ base_url | default('') }}/">
+  <link rel="alternate" hreflang="pt" href="{{ base_url | default('') }}/?lang=pt">
+  <link rel="alternate" hreflang="es" href="{{ base_url | default('') }}/?lang=es">
+  <link rel="alternate" hreflang="x-default" href="{{ base_url | default('') }}/">
 </head>
 <body>
 <header class="topbar">
   <a class="logo" href="/">toll<span class="accent">bit</span><span class="cursor">_</span></a>
   <nav class="nav">
-    <a href="/marketplace">Marketplace</a>
-    {% if user %}<a href="/dashboard">Dashboard</a>{% endif %}
-    <a href="/docs">Docs</a>
-    {% if user and (user.is_admin or user.is_admin == 1) %}<a href="/admin">Admin</a>{% endif %}
+    <a href="/marketplace">{{ t('nav.marketplace') }}</a>
+    {% if user %}<a href="/dashboard">{{ t('nav.dashboard') }}</a>{% endif %}
+    <a href="/docs">{{ t('nav.docs') }}</a>
+    {% if user and (user.is_admin or user.is_admin == 1) %}<a href="/admin">{{ t('nav.admin') }}</a>{% endif %}
   </nav>
   <div class="top-actions">
+    <span class="lang-switch" title="{{ t('nav.lang_label') }}">
+      {% for code, label in lang_options %}
+        <a href="/lang/{{ code }}" {% if code == locale %}class="active"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </span>
+    <span class="cur-switch" title="{{ t('nav.cur_label') }}">
+      {% for code, label in currency_options %}
+        <a href="/cur/{{ code }}" {% if code == currency %}class="active"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </span>
     {% if user %}
-      <span class="badge" title="saldo de créditos">⚡ {{ user.balance_credits }} cr</span>
-      <a class="btn btn-ghost" href="/logout">Sair</a>
+      <span class="badge" title="{{ t('nav.credits') }}">⚡ {{ user.balance_credits }} {{ t('nav.credits') }}</span>
+      <a class="btn btn-ghost" href="/logout">{{ t('nav.logout') }}</a>
     {% else %}
-      <a class="btn btn-ghost" href="/login">Login</a>
-      <a class="btn btn-primary" href="/signup">Criar conta grátis</a>
+      <a class="btn btn-ghost" href="/login">{{ t('nav.login') }}</a>
+      <a class="btn btn-primary" href="/signup">{{ t('nav.signup') }}</a>
     {% endif %}
   </div>
 </header>
@@ -32,7 +46,7 @@
 </main>
 <footer class="footer">
   <span>tollbit — pay-per-call infrastructure for AI agents</span>
-  <span class="dim">1 crédito = R$ 0,01 · x402 compatible · MCP native</span>
+  <span class="dim">1 credit = US$ 0.01 · x402 compatible · MCP native</span>
 </footer>
 <script src="/static/app.js"></script>
 {% block scripts %}{% endblock %}

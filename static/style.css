@@ -188,3 +188,15 @@ tr:hover td { background: rgba(0,255,157,.03); }
 .section-title { color: var(--accent); font-size: 15px; margin: 26px 0 12px; letter-spacing: .5px; }
 .row-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 @media (max-width: 640px) { .nav { display: none; } }
+
+/* i18n selectors (lang / currency) */
+.lang-switch, .cur-switch { display: inline-flex; gap: 2px; margin-right: 8px; font-size: 12px; }
+.lang-switch a, .cur-switch a {
+  padding: 3px 7px; border: 1px solid var(--border); border-radius: 6px;
+  color: var(--dim); line-height: 1;
+}
+.lang-switch a:hover, .cur-switch a:hover { color: var(--accent); border-color: var(--accent-dim); }
+.lang-switch a.active, .cur-switch a.active {
+  color: var(--bg); background: var(--accent); border-color: var(--accent); font-weight: 700;
+}
+.top-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }

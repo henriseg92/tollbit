@@ -2,20 +2,20 @@
 {% block title %}Login — Tollbit{% endblock %}
 {% block content %}
 <div class="auth-card panel">
-  <h1>login</h1>
-  <p class="sub">acesssso humano ou painel do seu agente</p>
+  <h1>{{ t('login.title') }}</h1>
+  <p class="sub">{{ t('login.sub') }}</p>
   {% if error %}<div class="error-box">{{ error }}</div>{% endif %}
   <form method="post" action="/login">
-    <label>E-mail</label>
+    <label>{{ t('login.email') }}</label>
     <input type="email" name="email" required placeholder="voce@agente.ai">
-    <label>Senha</label>
+    <label>{{ t('login.password') }}</label>
     <input type="password" name="password" required placeholder="••••••••">
     <div style="margin-top:18px">
-      <button class="btn btn-primary" type="submit" style="width:100%">Entrar</button>
+      <button class="btn btn-primary" type="submit" style="width:100%">{{ t('login.submit') }}</button>
     </div>
   </form>
   <p class="dim" style="margin-top:14px;text-align:center;font-size:12.5px">
-    Sem conta? <a href="/signup">Crie grátis</a> — 100 créditos de bônus.
+    {{ t('login.no_account') }} <a href="/signup">{{ t('login.create_free') }}</a> {{ t('login.bonus_hint') }}
   </p>
 </div>
 {% endblock %}
