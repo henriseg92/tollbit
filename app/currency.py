@@ -1,14 +1,17 @@
 """Currency layer: local-currency price display on top of the USD-credit model.
 
 Model: 1 credit = US$ 0.01 (USD base). `rate_per_credit` is how many local
-currency units one credit is worth — values are APPROXIMATE PLACEHOLDERS,
-edit them freely when you want real FX rates.
+currency units one credit is worth (0.01 USD × fx_to_usd). Values below are
+market FX of 2026-12-11 (AwesomeAPI); BRL follows the commercial dollar
+(dólar comercial). PLACEHOLDERS: update by hand, or plug in a live FX source
+(BCB PTAX API) later.
 
 `fx_to_usd` = how many local units per 1 USD (used to convert the BRL-priced
 top-up packs, whose price_cents are stored in BRL cents).
 
 detect_currency mirrors the locale resolution: cookie `cur` > ?cur= >
-locale default (pt→BRL, es→ARS) > USD.
+locale default (pt→BRL, es→ARS) > USD — the displayed currency always
+reflects the visitor's location.
 """
 
 CUR_COOKIE = "cur"
@@ -16,10 +19,10 @@ CUR_COOKIE = "cur"
 CURRENCIES = {
     # symbol, rate_per_credit (local units per 1 credit), fx_to_usd (local per USD)
     "USD": {"symbol": "$",    "rate_per_credit": 0.01,    "fx_to_usd": 1.0},
-    "BRL": {"symbol": "R$",   "rate_per_credit": 0.055,   "fx_to_usd": 5.5},
-    "EUR": {"symbol": "€",    "rate_per_credit": 0.0092,  "fx_to_usd": 0.92},
-    "ARS": {"symbol": "AR$",  "rate_per_credit": 0.0000145, "fx_to_usd": 1400.0},
-    "MXN": {"symbol": "MX$",  "rate_per_credit": 0.000205,  "fx_to_usd": 20.5},
+    "BRL": {"symbol": "R$",   "rate_per_credit": 0.05745, "fx_to_usd": 5.745},
+    "EUR": {"symbol": "€",    "rate_per_credit": 0.00928, "fx_to_usd": 0.9275},
+    "ARS": {"symbol": "AR$",  "rate_per_credit": 16.336,  "fx_to_usd": 1633.6},
+    "MXN": {"symbol": "MX$",  "rate_per_credit": 0.197,   "fx_to_usd": 19.7},
 }
 
 # locale -> default currency (pt-BR visitors see BRL, es-* see ARS, etc.)
