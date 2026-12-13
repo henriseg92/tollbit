@@ -30,6 +30,7 @@ async def lifespan(app):
     _schema.init_schema()
     with db() as c:
         tools_builtin.seed_builtins(c)
+    currency.start_fx_refresher()
     yield
 
 app = FastAPI(title="Tollbit", version="1.0.0", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
