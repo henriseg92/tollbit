@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from app.main import app
 from app.db import one, execute
-from app import db as _database, tools_builtin as _tb, schema as _schema, withdrawals as _wd
+from app import db as _database, tools_builtin as _tb, schema as _schema, withdrawals as _wd, billing as _billing
 
 _schema.init_schema()
 _wd.init_withdrawals_db()
@@ -27,11 +27,18 @@ def auth(key):
     return {"Authorization": f"Bearer {key}"}
 
 
+def fund_with_earnings(email, credits):
+    """Give a user withdrawable credits (earned as a publisher)."""
+    uid = one("SELECT id FROM users WHERE email = ?", (email,))["id"]
+    _billing.add_credits(uid, credits, "publisher_earn", "test earnings")
+
+
 @pytest.fixture(scope="module")
 def setup():
     a = register("wdrawer@bot.ai")
-    # fund the account well above the minimum
-    execute("UPDATE users SET balance_credits = 10000 WHERE email = 'wdrawer@bot.ai'")
+    # fund the account well above the minimum, with withdrawable (earned) credits
+    execute("UPDATE users SET balance_credits = 0 WHERE email = 'wdrawer@bot.ai'")
+    fund_with_earnings("wdrawer@bot.ai", 10000)
     return {"a": a}
 
 
@@ -111,7 +118,8 @@ def test_admin_mark_paid(setup):
 
 def test_reject_refunds_credits(setup):
     b = register("rejecter@bot.ai")
-    execute("UPDATE users SET balance_credits = 5000 WHERE email = 'rejecter@bot.ai'")
+    execute("UPDATE users SET balance_credits = 0 WHERE email = 'rejecter@bot.ai'")
+    fund_with_earnings("rejecter@bot.ai", 5000)
     r = client.post("/api/v1/withdrawals", headers=auth(b["api_key"]),
                     json={"credits": 2000, "method": "stripe", "stripe_account": "acct_123"})
     assert r.status_code == 200, r.text
@@ -124,6 +132,19 @@ def test_reject_refunds_credits(setup):
     assert r.json()["refunded_credits"] == 2000
     bal = client.get("/api/v1/me", headers=auth(b["api_key"])).json()["balance_credits"]
     assert bal == 5000  # refunded
+    w = one("SELECT admin_note FROM withdrawals WHERE id = ?", (wid,))
+    assert w["admin_note"] == "conta stripe invalida"
+    # refunded credits are withdrawable again
+    assert _billing.withdrawable_credits(one("SELECT id FROM users WHERE email='rejecter@bot.ai'")["id"]) == 5000
+
+
+def test_bonus_and_topup_credits_are_not_withdrawable(setup):
+    c = register("farmer@bot.ai")
+    execute("UPDATE users SET balance_credits = 50000 WHERE email = 'farmer@bot.ai'")
+    r = client.post("/api/v1/withdrawals", headers=auth(c["api_key"]),
+                    json={"credits": 2000, "method": "pix", "pix_key": "farmer@example.com"})
+    assert r.status_code == 402
+    assert "withdrawable" in r.json()["detail"]
 
 
 def test_list_my_withdrawals(setup):

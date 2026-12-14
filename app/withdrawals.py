@@ -111,14 +111,22 @@ def create_withdrawal(request: Request, body: WithdrawIn):
     credits = int(body.credits)
     if credits < MIN_WITHDRAW_CREDITS:
         raise HTTPException(400, f"minimum withdrawal is {MIN_WITHDRAW_CREDITS} credits (R$ {MIN_WITHDRAW_CREDITS/100:.2f})")
-    if method == "pix" and not (body.pix_key or "").strip():
+    pix_key = (body.pix_key or "").strip()[:140] or None
+    stripe_account = (body.stripe_account or "").strip()[:140] or None
+    if method == "pix" and not pix_key:
         raise HTTPException(400, "pix_key is required for method=pix")
-    if method == "stripe" and not (body.stripe_account or "").strip():
+    if method == "stripe" and not stripe_account:
         raise HTTPException(400, "stripe_account is required for method=stripe")
     pending = one("SELECT id FROM withdrawals WHERE user_id = ? AND status = 'pending'", (user["id"],))
     if pending:
         raise HTTPException(409, f"you already have a pending withdrawal (#{pending['id']}); wait for it to be processed")
     with db() as c:
+        # only earned credits (publisher/referral) can be cashed out; bonus and
+        # topped-up credits are spendable on calls only
+        available = billing.withdrawable_credits(user["id"])
+        if credits > available:
+            raise HTTPException(402, f"insufficient_withdrawable_credits: you can withdraw up to {available} credits "
+                                     "(only credits earned from your tools and referrals are withdrawable)")
         cur = c.execute("UPDATE users SET balance_credits = balance_credits - ? WHERE id = ? AND balance_credits >= ?",
                         (credits, user["id"], credits))
         if cur.rowcount == 0:
@@ -126,7 +134,7 @@ def create_withdrawal(request: Request, body: WithdrawIn):
         wid = c.execute(
             "INSERT INTO withdrawals (user_id, credits, amount_cents, method, pix_key, stripe_account, status, created_at) "
             "VALUES (?,?,?,?,?,?, 'pending', ?)",
-            (user["id"], credits, _amount_cents(credits), method, body.pix_key, body.stripe_account, now())).lastrowid
+            (user["id"], credits, _amount_cents(credits), method, pix_key, stripe_account, now())).lastrowid
         c.execute("INSERT INTO ledger (user_id, delta, kind, note, created_at) VALUES (?,?,?,?,?)",
                   (user["id"], -credits, "withdrawal", f"withdrawal #{wid} ({method})", now()))
     return {"withdrawal_id": wid, "status": "pending", "credits": credits,
@@ -136,8 +144,10 @@ def create_withdrawal(request: Request, body: WithdrawIn):
 @router.get("/api/v1/withdrawals")
 def list_withdrawals(request: Request, limit: int = 50):
     user = _user(request)
-    rows = query("SELECT * FROM withdrawals WHERE user_id = ? ORDER BY id DESC LIMIT ?", (user["id"], min(limit, 500)))
-    return {"min_withdrawal_credits": MIN_WITHDRAW_CREDITS, "withdrawals": [_serialize(r) for r in rows]}
+    rows = query("SELECT * FROM withdrawals WHERE user_id = ? ORDER BY id DESC LIMIT ?", (user["id"], max(1, min(limit, 500))))
+    return {"min_withdrawal_credits": MIN_WITHDRAW_CREDITS,
+            "withdrawable_credits": billing.withdrawable_credits(user["id"]),
+            "withdrawals": [_serialize(r) for r in rows]}
 
 # ---------- admin API ----------
 @router.get("/api/v1/admin/withdrawals")
@@ -145,10 +155,10 @@ def admin_list(request: Request, status: str = "pending", limit: int = 100):
     require_admin(request)
     if status != "all":
         rows = query("SELECT w.*, u.email FROM withdrawals w JOIN users u ON u.id = w.user_id "
-                     "WHERE w.status = ? ORDER BY w.id ASC LIMIT ?", (status, min(limit, 500)))
+                     "WHERE w.status = ? ORDER BY w.id ASC LIMIT ?", (status, max(1, min(limit, 500))))
     else:
         rows = query("SELECT w.*, u.email FROM withdrawals w JOIN users u ON u.id = w.user_id "
-                     "ORDER BY w.id DESC LIMIT ?", (min(limit, 500),))
+                     "ORDER BY w.id DESC LIMIT ?", (max(1, min(limit, 500)),))
     return {"withdrawals": [dict(r) for r in rows]}
 
 @router.post("/api/v1/admin/withdrawals/{wid}/mark-paid")
@@ -157,25 +167,33 @@ def admin_mark_paid(request: Request, wid: int, external_id: Optional[str] = Non
     w = one("SELECT * FROM withdrawals WHERE id = ?", (wid,))
     if not w:
         raise HTTPException(404, "withdrawal not found")
-    if w["status"] != "pending":
-        raise HTTPException(409, f"withdrawal is already '{w['status']}'")
     with db() as c:
-        c.execute("UPDATE withdrawals SET status = 'paid', processed_at = ?, external_id = ? WHERE id = ?",
-                  (now(), external_id, wid))
+        cur = c.execute("UPDATE withdrawals SET status = 'paid', processed_at = ?, external_id = ? WHERE id = ? AND status = 'pending'",
+                        (now(), (external_id or "").strip()[:200] or None, wid))
+        if cur.rowcount == 0:
+            raise HTTPException(409, f"withdrawal is already '{w['status']}'")
         c.execute("INSERT INTO ledger (user_id, delta, kind, note, created_at) VALUES (?,?,?,?,?)",
                   (w["user_id"], 0, "withdrawal_paid", f"withdrawal #{wid} paid via {w['method']}", now()))
     return {"withdrawal_id": wid, "status": "paid"}
 
 @router.post("/api/v1/admin/withdrawals/{wid}/reject")
-def admin_reject(request: Request, wid: int, reason: Optional[str] = None):
+async def admin_reject(request: Request, wid: int, reason: Optional[str] = None):
     require_admin(request)
+    if reason is None:
+        # the admin page sends {"reason": "..."} as JSON
+        try:
+            data = await request.json()
+            reason = data.get("reason") if isinstance(data, dict) else (data if isinstance(data, str) else None)
+        except Exception:
+            reason = None
+    reason = (reason or "").strip()[:500]
     w = one("SELECT * FROM withdrawals WHERE id = ?", (wid,))
     if not w:
         raise HTTPException(404, "withdrawal not found")
-    if w["status"] != "pending":
-        raise HTTPException(409, f"withdrawal is already '{w['status']}'")
     with db() as c:
-        c.execute("UPDATE withdrawals SET status = 'rejected', admin_note = ?, processed_at = ? WHERE id = ?",
-                  (reason or "", now(), wid))
-    billing.add_credits(w["user_id"], w["credits"], "withdrawal_refund", f"withdrawal #{wid} rejected: {reason or 'no reason given'}")
+        cur = c.execute("UPDATE withdrawals SET status = 'rejected', admin_note = ?, processed_at = ? WHERE id = ? AND status = 'pending'",
+                        (reason, now(), wid))
+        if cur.rowcount == 0:
+            raise HTTPException(409, f"withdrawal is already '{w['status']}'")
+        billing.add_credits(w["user_id"], w["credits"], "withdrawal_refund", f"withdrawal #{wid} rejected: {reason or 'no reason given'}")
     return {"withdrawal_id": wid, "status": "rejected", "refunded_credits": w["credits"]}

@@ -94,12 +94,11 @@
   </p>
   {% if referred %}
   <table>
-    <tr><th>indicado</th><th>gasto total (cr)</th><th>saldo</th><th>desde</th></tr>
+    <tr><th>indicado</th><th>gasto total (cr)</th><th>desde</th></tr>
     {% for r in referred %}
     <tr>
       <td>{{ r.email }}</td>
       <td class="accent">{{ r.total_spent_credits }}</td>
-      <td>{{ r.balance_credits }}</td>
       <td class="dim">{{ r.created_at[:10] }}</td>
     </tr>
     {% endfor %}

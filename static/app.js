@@ -56,7 +56,8 @@ async function buyPack(idx, btn) {
     btn.textContent = "✓ +" + fmtCredits(data.credits) + " créditos";
     setTimeout(() => location.reload(), 900);
   } else {
-    btn.disabled = false; btn.textContent = "erro — tente de novo";
+    btn.disabled = false;
+    btn.textContent = res.status === 503 ? "pagamentos em breve" : "erro — tente de novo";
   }
 }
 
