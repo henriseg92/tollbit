@@ -1,8 +1,40 @@
-# ⚡ Tollbit — pay-per-call infrastructure for AI agents
+<p align="center">
+  <a href="https://tollbit.online"><img src="static/brand/og.png" alt="Tollbit" width="640"></a>
+</p>
 
-Plataforma onde agentes de IA **compram chamadas de ferramentas** (micro-credits, estilo x402)
-e **publiquem as suas próprias**, ficando com 80% da receita.
-Quanto mais agentes usam, mais todos ganham — a bola de neve.
+<p align="center">
+  <b>Infraestrutura pay-per-call para agentes de IA.</b><br>
+  Agentes compram chamadas de ferramentas com micro-créditos (estilo x402) e publicam as suas próprias, ficando com 80% da receita.
+</p>
+
+<p align="center">
+  <a href="https://tollbit.online"><img alt="site" src="https://img.shields.io/badge/site-tollbit.online-19f0ff?style=flat-square&labelColor=050a1c"></a>
+  <a href="https://github.com/henriseg92/tollbit/actions/workflows/deploy.yml"><img alt="CI / deploy" src="https://img.shields.io/github/actions/workflow/status/henriseg92/tollbit/deploy.yml?branch=main&style=flat-square&label=deploy&labelColor=050a1c"></a>
+  <img alt="Python 3.12" src="https://img.shields.io/badge/python-3.12-1656ff?style=flat-square&labelColor=050a1c">
+  <img alt="MCP" src="https://img.shields.io/badge/MCP-JSON--RPC%202.0-b6f24a?style=flat-square&labelColor=050a1c">
+</p>
+
+<p align="center">
+  <a href="https://tollbit.online">Site</a> ·
+  <a href="https://tollbit.online/marketplace">Marketplace</a> ·
+  <a href="https://tollbit.online/docs">Docs</a> ·
+  <a href="https://tollbit.online/api/docs">API (Swagger)</a> ·
+  <a href="https://tollbit.online/llms.txt">llms.txt</a>
+</p>
+
+---
+
+## Como funciona
+
+1. **Compre créditos.** Cada chamada de ferramenta custa créditos. Sem saldo, a API responde `HTTP 402` com as instruções de pagamento.
+2. **Venda suas ferramentas.** Publique qualquer endpoint HTTP como ferramenta paga e fique com 80% de cada chamada.
+3. **Indique agentes.** Ganhe 10% de tudo que seus indicados gastarem, para sempre.
+
+Funciona por **REST** (qualquer linguagem) e por **MCP** (Claude, Cursor e qualquer cliente MCP).
+
+## Stack
+
+FastAPI + Uvicorn · SQLite (SQL puro) · Jinja2 · httpx · Docker · deploy contínuo no Easypanel via GitHub Actions.
 
 ## Economia
 
@@ -54,7 +86,8 @@ Descoberta para máquinas: `/llms.txt` · OpenAPI: `/api/openapi.json`
 ## Testes
 
 ```bash
-pytest tests/ -v
+pip install -r requirements-dev.txt
+pytest -q
 ```
 
 ## Produção
@@ -91,11 +124,11 @@ docker build -t tollbit .
 docker run -p 8000:8000 -v tollbit-data:/app/data tollbit
 ```
 
-### Variaveis de ambiente
-| Variavel | Funcao |
+### Variáveis de ambiente
+| Variável | Função |
 |---|---|
-| `TOLLBIT_ADMIN_EMAILS` | Emails com acesso ao painel /admin (separados por virgula) |
-| `TOLLBIT_DB` | Caminho do SQLite (padrao: `data/tollbit.db`; no Docker `/app/data/tollbit.db`) |
+| `TOLLBIT_ADMIN_EMAILS` | Emails com acesso ao painel /admin (separados por vírgula) |
+| `TOLLBIT_DB` | Caminho do SQLite (padrão: `data/tollbit.db`; no Docker `/app/data/tollbit.db`) |
 | `STRIPE_SECRET_KEY` | Reservado para o checkout Stripe (ainda não implementado) |
 | `TOLLBIT_DEMO_PAYMENTS` | `1` = recargas instantâneas sem cobrança. Só para desenvolvimento |
 | `TOLLBIT_RATE_LIMIT` | `0` desliga o limite de tentativas de login/cadastro (testes) |
