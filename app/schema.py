@@ -94,6 +94,8 @@ def init_schema():
         _migrate_i18n_columns(c)
         _migrate_v2_security_and_bonus(c)
         c.executescript(INDEXES)
+        from app import metrics
+        metrics.init_schema(c)
 
 
 def _add_column(conn, ddl):

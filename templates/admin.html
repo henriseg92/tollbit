@@ -15,6 +15,61 @@
   <div class="stat"><div class="num">{{ fmt_price_brl(stats.revenue_cents or 0) }}</div><div class="lbl">recargas pagas ({{ stats.paid_topups }})</div></div>
 </div>
 
+<h2 class="section-title">Funil</h2>
+<p class="dim">Visitas contam uma por navegador por dia nas páginas públicas (sem robôs). Ativados = contas novas que fizeram ao menos 1 chamada com sucesso.</p>
+<div class="panel table-wrap">
+<table>
+  <tr><th>etapa</th>{% for f in funnels %}<th>últimos {{ f.days }} dias</th>{% endfor %}</tr>
+  <tr><td>visitas</td>{% for f in funnels %}<td>{{ f.visits | num }}</td>{% endfor %}</tr>
+  <tr><td>cadastros</td>{% for f in funnels %}<td>{{ f.signups | num }}</td>{% endfor %}</tr>
+  <tr><td>ativados (1ª chamada)</td>{% for f in funnels %}<td>{{ f.activated | num }}</td>{% endfor %}</tr>
+  <tr><td>contas que chamaram</td>{% for f in funnels %}<td>{{ f.callers | num }} <span class="dim">({{ f.calls | num }} chamadas)</span></td>{% endfor %}</tr>
+  <tr><td>bateram no 402 (sem saldo)</td>{% for f in funnels %}<td>{{ f.paywall_users | num }} <span class="dim">({{ f.paywall_hits | num }} vezes)</span></td>{% endfor %}</tr>
+  <tr><td>checkouts abertos</td>{% for f in funnels %}<td>{{ f.checkouts | num }}</td>{% endfor %}</tr>
+  <tr><td>recargas pagas</td>{% for f in funnels %}<td>{{ f.paid | num }} <span class="dim">({{ f.buyers | num }} compradores)</span></td>{% endfor %}</tr>
+  <tr><td>receita</td>{% for f in funnels %}<td class="accent">{{ fmt_price_brl(f.revenue_cents) }}</td>{% endfor %}</tr>
+  <tr><td>conexões MCP</td>{% for f in funnels %}<td>{{ f.mcp_handshakes | num }} <span class="dim">({{ f.mcp_unauthorized | num }} sem chave)</span></td>{% endfor %}</tr>
+</table>
+</div>
+
+<h2 class="section-title">Por dia (14 dias)</h2>
+<div class="panel table-wrap">
+<table>
+  <tr><th>dia</th><th>visitas</th><th>cadastros</th><th>chamadas</th><th>402</th><th>pagas</th><th>receita</th></tr>
+  {% for d in daily %}
+  <tr>
+    <td class="dim">{{ d.day }}</td><td>{{ d.visits | num }}</td><td>{{ d.signups | num }}</td><td>{{ d.calls | num }}</td>
+    <td>{{ d.paywall | num }}</td><td>{{ d.paid | num }}</td><td class="accent">{{ fmt_price_brl(d.revenue_cents) }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7" class="dim">sem dados ainda</td></tr>
+  {% endfor %}
+</table>
+</div>
+
+<h2 class="section-title">Origem (30 dias)</h2>
+<p class="dim">Site de onde a visita veio ou o <code class="inline">utm_source</code> do link. Use <code class="inline">?utm_source=smithery</code> (etc.) nos links que você publicar.</p>
+<div class="panel table-wrap">
+<table>
+  <tr><th>origem</th><th>visitas</th><th>cadastros</th></tr>
+  {% for s in sources %}
+  <tr><td>{{ s.source }}</td><td>{{ s.visits | num }}</td><td>{{ s.signups | num }}</td></tr>
+  {% else %}
+  <tr><td colspan="3" class="dim">sem dados ainda</td></tr>
+  {% endfor %}
+</table>
+</div>
+
+{% if mcp_clients %}
+<h2 class="section-title">Clientes MCP (30 dias)</h2>
+<div class="panel table-wrap">
+<table>
+  <tr><th>cliente</th><th>conexões</th></tr>
+  {% for c in mcp_clients %}<tr><td>{{ c.client }}</td><td>{{ c.n | num }}</td></tr>{% endfor %}
+</table>
+</div>
+{% endif %}
+
 <h2 class="section-title">Ferramentas (top por chamadas)</h2>
 <div class="panel table-wrap">
 <table>

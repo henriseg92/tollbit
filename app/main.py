@@ -20,6 +20,7 @@ from app import withdrawals
 from app import net
 from app import ratelimit
 from app import auth
+from app import metrics
 from app import payments
 from app import config
 from app.auth import SESSION_COOKIE, SESSION_TTL_SECONDS
@@ -112,7 +113,9 @@ async def i18n_middleware(request, call_next):
     session_user = get_session_user(request)
     request.state.locale = i18n.get_locale(request, session_user)
     request.state.currency = currency.detect_currency(request)
-    return await call_next(request)
+    response = await call_next(request)
+    metrics.track_visit(request, response)
+    return response
 
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon():
@@ -310,6 +313,7 @@ def execute_call(user, tool, params):
         ok, cost, fee, bonus_used, err = billing.charge_for_call(user, tool)
         if not ok:
             balance = database.scalar("SELECT balance_credits FROM users WHERE id = ?", (user["id"],), default=0)
+            metrics.record("payment_required", slug, user["id"])
             return "payment_required", {"error": "insufficient_credits", "needed_credits": price, "balance": balance}
     else:
         cost, fee = 0, 0
@@ -419,6 +423,7 @@ async def signup(request: Request):
     uid, _key = create_user(email, password, name, referrer, locale)
     if uid is None:
         return render(request, "signup.html", user=None, error=i18n.t(locale, "err.signup_exists"), ref=ref_code, status_code=409)
+    metrics.record("signup_web", metrics.request_source(request), uid)
     token = create_session(uid)
     resp = RedirectResponse("/dashboard?welcome=1", status_code=303)
     set_session_cookie(request, resp, token)
@@ -494,6 +499,7 @@ def api_register(request: Request, body: RegisterIn):
     uid, key = create_user(email, body.password, (body.name or "").strip()[:100] or None, referrer)
     if uid is None:
         raise HTTPException(409, "email already registered")
+    metrics.record("signup_api", metrics.request_source(request) or "api", uid)
     user = one("SELECT * FROM users WHERE id = ?", (uid,))
     return {"api_key": key,
             "api_key_note": "Store this key now: it is shown only once. Rotate it with POST /api/v1/keys/rotate.",
@@ -701,6 +707,7 @@ def mask_email(email):
 async def mcp_endpoint(request: Request):
     user = auth.bearer_user(request)
     if not user:
+        metrics.record("mcp_unauthorized")
         return JSONResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32001, "message": "unauthorized: use Authorization: Bearer tb_live_..."}}, status_code=401)
     try:
         body = await request.json()
@@ -708,6 +715,9 @@ async def mcp_endpoint(request: Request):
         return JSONResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}}, status_code=400)
     if not isinstance(body, dict):
         return JSONResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "invalid request (batches are not supported)"}}, status_code=400)
+    if body.get("method") == "initialize":
+        info = (body.get("params") or {}).get("clientInfo") if isinstance(body.get("params"), dict) else None
+        metrics.record("mcp_initialize", (info or {}).get("name") if isinstance(info, dict) else None, user["id"])
     if "id" not in body:
         # JSON-RPC notification (e.g. notifications/initialized): no response body
         return Response(status_code=202)
@@ -802,7 +812,9 @@ def admin_page(request: Request):
     users = query("SELECT id, email, balance_credits, bonus_credits, total_spent_credits, total_earned_credits, "
                   "referred_by, created_at FROM users ORDER BY id DESC LIMIT 100")
     top_tools = query("SELECT slug, name, kind, price_credits, call_count, revenue_credits FROM tools ORDER BY call_count DESC LIMIT 20")
-    return render(request, "admin.html", user=user, stats=stats, users=list(users), top_tools=list(top_tools))
+    return render(request, "admin.html", user=user, stats=stats, users=list(users), top_tools=list(top_tools),
+                  funnels=[metrics.funnel(7), metrics.funnel(30)], daily=metrics.daily(14),
+                  sources=metrics.sources(30), mcp_clients=metrics.mcp_clients(30))
 
 # ---------- web pages: withdrawals ----------
 @app.get("/withdrawals", response_class=HTMLResponse)
