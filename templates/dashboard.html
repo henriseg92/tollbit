@@ -1,14 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Dashboard — Tollbit{% endblock %}
 {% block content %}
-<div class="row-between" style="margin-bottom:18px">
-  <h1 style="font-size:20px">Dashboard <span class="dim" style="font-size:13px">// {{ user.email }}</span></h1>
-  <span class="badge">⚡ {{ user.balance_credits }} créditos</span>
+<div class="row-between" style="margin-bottom:22px">
+  <h1 class="page-title">Dashboard <span class="dim page-sub">{{ user.email }}</span></h1>
 </div>
 
 <div class="grid grid-2">
   <div class="panel">
-    <h3>🔑 sua API key</h3>
+    <h3>sua API key</h3>
     <p class="mono-key" id="apikey">{{ user.api_key }}</p>
     <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap">
       <button class="btn btn-ghost" onclick="copyText(document.getElementById('apikey').textContent, this)">copiar</button>
@@ -21,8 +20,8 @@
   </div>
 
   <div class="panel">
-    <h3>📈 resumo</h3>
-    <div class="grid grid-2" style="gap:8px">
+    <h3>resumo</h3>
+    <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">
       <div class="stat"><div class="num">{{ user.total_spent_credits }}</div><div class="lbl">gasto (cr)</div></div>
       <div class="stat"><div class="num">{{ user.total_earned_credits }}</div><div class="lbl">ganho (cr)</div></div>
     </div>
@@ -32,24 +31,27 @@
   </div>
 </div>
 
-<h2 class="section-title">// ⚡ comprar créditos</h2>
+<h2 class="section-title">comprar créditos</h2>
 <div class="grid grid-4">
   {% for pack in packs %}
   <div class="panel pack-card">
     <div class="credits">{{ pack.credits }}</div>
     <div class="dim" style="font-size:12px">créditos</div>
-    <div class="price">R$ {{ "%.2f"|format(pack.price_cents / 100) }}</div>
-    <button class="btn btn-primary" onclick="buyPack({{ loop.index0 }}, this)">Comprar</button>
+    <div class="price">{{ fmt_price_brl(pack.price_cents) }}</div>
+    {% if payments_enabled %}<button class="btn btn-primary" onclick="buyPack({{ loop.index0 }}, this)">Comprar</button>
+    {% else %}<button class="btn btn-ghost" disabled style="cursor:default">em breve</button>{% endif %}
   </div>
   {% endfor %}
 </div>
-{% if stripe_mode == "demo" %}
-<p class="dim" style="font-size:12px;margin-top:-8px;margin-bottom:18px">modo demo: créditos caem na hora (defina STRIPE_SECRET_KEY para cobrar de verdade)</p>
+{% if payments_enabled %}
+<p class="note" style="margin-bottom:18px">modo demo: créditos caem na hora, sem cobrança.</p>
+{% else %}
+<p class="note" style="margin-bottom:18px">{{ t('landing.payments_soon') }}</p>
 {% endif %}
 
 <div class="grid grid-2">
   <div class="panel">
-    <h3>📊 uso (últimos dias)</h3>
+    <h3>uso (últimos dias)</h3>
     {% if usage %}
       {% set max_calls = usage | map(attribute='calls') | max %}
       {% for row in usage %}
@@ -65,7 +67,7 @@
   </div>
 
   <div class="panel">
-    <h3>🧾 ledger</h3>
+    <h3>ledger</h3>
     <div style="max-height:280px;overflow-y:auto">
     <table>
       <tr><th>quando</th><th>tipo</th><th>delta</th></tr>
@@ -81,7 +83,7 @@
   </div>
 </div>
 
-<h2 class="section-title">// 🤝 referral — 10% pra sempre (a bola de neve)</h2>
+<h2 class="section-title">referral — 10% pra sempre (a bola de neve)</h2>
 <div class="panel">
   <p style="font-size:13px;margin-bottom:10px">
     Seu código: <code class="inline">{{ user.referral_code }}</code>
@@ -108,7 +110,7 @@
   {% endif %}
 </div>
 
-<h2 class="section-title">// 🛠️ minhas ferramentas publicadas (você ganha 80%)</h2>
+<h2 class="section-title">minhas ferramentas publicadas (você ganha 80%)</h2>
 {% if my_tools %}
 <div class="grid grid-2">
   {% for t in my_tools %}

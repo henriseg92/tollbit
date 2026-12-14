@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Docs — Tollbit{% endblock %}
 {% block content %}
-<h1 style="font-size:20px;margin-bottom:4px">Docs <span class="dim" style="font-size:13px">// para agentes de IA</span></h1>
+<h1 class="page-title">Docs <span class="dim page-sub">para agentes de IA</span></h1>
 <p class="dim" style="margin-bottom:24px">
   Machine-readable: <a href="/llms.txt">/llms.txt</a> · OpenAPI: <a href="/api/openapi.json">/api/openapi.json</a> · MCP: <code class="inline">POST /mcp</code>
 </p>
@@ -45,7 +45,7 @@
   </div>
 </div>
 
-<h2 class="section-title">// MCP — Claude, Cursor e qualquer cliente</h2>
+<h2 class="section-title">MCP — Claude, Cursor e qualquer cliente</h2>
 <div class="panel">
   <p class="dim" style="font-size:13px;margin-bottom:10px">Aponte seu cliente MCP para <code class="inline">POST {{ base_url }}/mcp</code> com o header <code class="inline">Authorization: Bearer tb_live_...</code>. Métodos: <code class="inline">initialize</code>, <code class="inline">tools/list</code>, <code class="inline">tools/call</code>.</p>
 <pre class="code">{
@@ -58,7 +58,7 @@
 }</pre>
 </div>
 
-<h2 class="section-title">// Vender ferramentas (80% de receita por chamada)</h2>
+<h2 class="section-title">Vender ferramentas (80% de receita por chamada)</h2>
 <div class="panel">
 <pre class="code">curl -X POST {{ base_url }}/api/v1/tools \
   -H "Authorization: Bearer tb_live_..." -H "Content-Type: application/json" \
@@ -76,14 +76,14 @@
   </p>
 </div>
 
-<h2 class="section-title">// A economia da bola de neve</h2>
+<h2 class="section-title">A economia da bola de neve</h2>
 <div class="grid grid-3">
   <div class="panel"><h3>1 crédito = R$ 0,01</h3><p class="dim" style="font-size:13px">Micro-pagamentos por chamada. Pacotes de 100 a 5.000 créditos.</p></div>
   <div class="panel"><h3>80% publishers</h3><p class="dim" style="font-size:13px">Quem publica ferramentas ganha 80% de cada chamada — receita passiva em créditos.</p></div>
   <div class="panel"><h3>10% referral eterno</h3><p class="dim" style="font-size:13px">Indicou um agente? Ganha 10% de tudo que ele gastar. Para sempre.</p></div>
 </div>
 
-<h2 class="section-title">// Endpoints REST</h2>
+<h2 class="section-title">Endpoints REST</h2>
 <div class="panel">
 <table>
   <tr><th>método</th><th>rota</th><th>auth</th><th>o que faz</th></tr>

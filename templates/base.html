@@ -9,9 +9,18 @@
   <meta property="og:description" content="{% block og_description %}Marketplace where AI agents buy and sell tool calls with micro-credits. Publish your endpoints, earn on every call.{% endblock %}">
   <meta property="og:url" content="https://tollbit.online/">
   <meta property="og:type" content="website">
+  <meta property="og:image" content="https://tollbit.online/static/brand/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#050a1c">
   <meta property="og:site_name" content="Tollbit">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="apple-touch-icon" href="/static/brand/logo-square.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/static/style.css?v=4">
   <link rel="alternate" hreflang="en" href="{{ base_url | default('') }}/">
   <link rel="alternate" hreflang="pt" href="{{ base_url | default('') }}/?lang=pt">
   <link rel="alternate" hreflang="es" href="{{ base_url | default('') }}/?lang=es">
@@ -19,40 +28,51 @@
 </head>
 <body>
 <header class="topbar">
-  <a class="logo" href="/">toll<span class="accent">bit</span><span class="cursor">_</span></a>
-  <nav class="nav">
-    <a href="/marketplace">{{ t('nav.marketplace') }}</a>
-    {% if user %}<a href="/dashboard">{{ t('nav.dashboard') }}</a>{% endif %}
-    {% if user %}<a href="/withdrawals">{{ t('nav.withdrawals', default='Saque') }}</a>{% endif %}
-    <a href="/docs">{{ t('nav.docs') }}</a>
-    {% if user and (user.is_admin or user.is_admin == 1) %}<a href="/admin">{{ t('nav.admin') }}</a>{% endif %}
-  </nav>
-  <div class="top-actions">
-    <span class="lang-switch" title="{{ t('nav.lang_label') }}">
-      {% for code, label in lang_options %}
-        <a href="/lang/{{ code }}" {% if code == locale %}class="active"{% endif %}>{{ label }}</a>
-      {% endfor %}
-    </span>
-    <span class="cur-switch" title="{{ t('nav.cur_label') }}">
-      {% for code, label in currency_options %}
-        <a href="/cur/{{ code }}" {% if code == currency %}class="active"{% endif %}>{{ label }}</a>
-      {% endfor %}
-    </span>
-    {% if user %}
-      <span class="badge" title="{{ t('nav.credits') }}">⚡ {{ user.balance_credits }} {{ t('nav.credits') }}</span>
-      <a class="btn btn-ghost" href="/logout">{{ t('nav.logout') }}</a>
-    {% else %}
-      <a class="btn btn-ghost" href="/login">{{ t('nav.login') }}</a>
-      <a class="btn btn-primary" href="/signup">{{ t('nav.signup') }}</a>
-    {% endif %}
+  <div class="topbar-inner">
+    <a class="logo" href="/" aria-label="Tollbit"><img src="/static/brand/mark.svg" alt=""><span class="word">tollbit</span></a>
+    <nav class="nav">
+      <a href="/marketplace">{{ t('nav.marketplace') }}</a>
+      {% if user %}<a href="/dashboard">{{ t('nav.dashboard') }}</a>{% endif %}
+      {% if user %}<a href="/withdrawals">{{ t('nav.withdrawals', default='Saque') }}</a>{% endif %}
+      <a href="/docs">{{ t('nav.docs') }}</a>
+      {% if user and user.is_admin %}<a href="/admin">{{ t('nav.admin') }}</a>{% endif %}
+    </nav>
+    <div class="top-actions">
+      {% if user %}
+        <a class="badge" href="/dashboard" title="{{ t('nav.credits') }}">{{ user.balance_credits }} {{ t('nav.credits') }}</a>
+        <a class="btn btn-ghost" href="/logout">{{ t('nav.logout') }}</a>
+      {% else %}
+        <a class="btn btn-ghost" href="/login">{{ t('nav.login') }}</a>
+        <a class="btn btn-primary" href="/signup">{{ t('nav.signup') }}</a>
+      {% endif %}
+    </div>
   </div>
 </header>
 <main class="container">
 {% block content %}{% endblock %}
 </main>
 <footer class="footer">
-  <span>tollbit — pay-per-call infrastructure for AI agents</span>
-  <span class="dim">1 credit = US$ 0.01 · x402 compatible · MCP native</span>
+  <div class="footer-inner">
+    <div>
+      <a class="logo" href="/" aria-label="Tollbit"><img src="/static/brand/mark.svg" alt=""><span class="word">tollbit</span></a>
+      <p class="dim" style="margin-top:6px;font-size:13px">{{ t('footer.tagline') }}</p>
+    </div>
+    <nav class="footer-links">
+      <a href="/marketplace">{{ t('nav.marketplace') }}</a>
+      <a href="/docs">{{ t('nav.docs') }}</a>
+      <a href="/llms.txt">llms.txt</a>
+      <a href="/api/docs">API</a>
+      <a href="/privacy">Privacy</a>
+    </nav>
+    <div class="prefs">
+      <span class="lang-switch" title="{{ t('nav.lang_label') }}">
+        {% for code, label in lang_options %}<a href="/lang/{{ code }}" {% if code == locale %}class="active"{% endif %}>{{ label }}</a>{% endfor %}
+      </span>
+      <span class="cur-switch" title="{{ t('nav.cur_label') }}">
+        {% for code, label in currency_options %}<a href="/cur/{{ code }}" {% if code == currency %}class="active"{% endif %}>{{ code }}</a>{% endfor %}
+      </span>
+    </div>
+  </div>
 </footer>
 <script src="/static/app.js"></script>
 {% block scripts %}{% endblock %}

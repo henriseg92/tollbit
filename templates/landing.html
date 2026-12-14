@@ -2,12 +2,31 @@
 {% block title %}{{ t('landing.title') }}{% endblock %}
 {% block content %}
 <section class="hero">
-  <h1>{{ t('landing.hero1') }}<br><span class="accent">{{ t('landing.hero2') }}</span></h1>
-  <p>{{ t('landing.hero_sub') }}</p>
-  <div class="cta">
-    <a class="btn btn-primary" href="/signup">{{ t('landing.cta_start') }} ⚡</a>
-    <a class="btn btn-ghost" href="/marketplace">{{ t('landing.cta_marketplace') }}</a>
-    <a class="btn btn-ghost" href="/docs">{{ t('landing.cta_docs') }}</a>
+  <div>
+    <span class="eyebrow"><span class="pixels"><i></i><i></i><i></i></span>{{ t('landing.eyebrow') }}</span>
+    <h1>{{ t('landing.hero1') }}<span class="grad-text">{{ t('landing.hero2') }}</span></h1>
+    <p class="lead">{{ t('landing.hero_sub') }}</p>
+    <div class="cta">
+      <a class="btn btn-primary btn-lg" href="/signup">{{ t('landing.cta_start') }}</a>
+      <a class="btn btn-ghost btn-lg" href="/marketplace">{{ t('landing.cta_marketplace') }}</a>
+    </div>
+    <div class="proof"><span>REST API</span><span>MCP native</span><span>HTTP 402 · x402</span><span><a href="/docs" class="dim">{{ t('landing.cta_docs') }} →</a></span></div>
+  </div>
+
+  <div class="term" aria-hidden="true">
+    <div class="term-inner">
+      <div class="term-bar"><i></i><i></i><i></i><span>{{ t('landing.term_title') }}</span></div>
+<pre><span class="c"># the agent calls a paid tool</span>
+<span class="k">POST</span> /api/v1/tools/weather.now/call
+{"params": {"city": "São Paulo"}}
+
+<span class="pay">← 402 Payment Required</span>
+  {"x402": {"amount_credits": 5, "pay_to": "/api/v1/billing/topup"}}
+
+<span class="c"># credits topped up, call again</span>
+<span class="ok">← 200 OK</span>  cost_credits: 5
+  {"city": "São Paulo", "temperature": 24.1}</pre>
+    </div>
   </div>
 </section>
 
@@ -18,73 +37,87 @@
   <div class="stat"><div class="num">{{ fmt_price_brl(stats.revenue_cents or 0) }}</div><div class="lbl">{{ t('landing.stat_revenue') }}</div></div>
 </div>
 
-<h2 class="section-title">{{ t('landing.sec_snowball') }}</h2>
-<div class="grid grid-3">
-  <div class="panel">
-    <h3>{{ t('landing.step1_title') }}</h3>
-    <p class="dim" style="font-size:13px">{{ t('landing.step1_body') }}</p>
+<section class="section">
+  <div class="section-head">
+    {% set h = t('landing.sec_snowball') | replace('// ', '') %}<h2>{{ h[:1] | upper }}{{ h[1:] }}</h2>
+    <p>{{ t('landing.snowball_sub') }}</p>
   </div>
-  <div class="panel">
-    <h3>{{ t('landing.step2_title') }}</h3>
-    <p class="dim" style="font-size:13px">{{ t('landing.step2_body') }}</p>
+  <div class="grid grid-3">
+    {% for i in (1, 2, 3) %}
+    <div class="panel feature">
+      <div class="n">{{ i }}</div>
+      <h3>{{ t('landing.step%d_title' % i) | replace('%d · ' % i, '') }}</h3>
+      <p>{{ t('landing.step%d_body' % i) }}</p>
+    </div>
+    {% endfor %}
   </div>
-  <div class="panel">
-    <h3>{{ t('landing.step3_title') }}</h3>
-    <p class="dim" style="font-size:13px">{{ t('landing.step3_body') }}</p>
-  </div>
-</div>
+</section>
 
-<h2 class="section-title">{{ t('landing.sec_plugins') }}</h2>
-<div class="grid grid-2">
-  <div class="panel">
-    <h3>{{ t('landing.rest_title') }}</h3>
+<section class="section">
+  <div class="section-head">
+    {% set h = t('landing.sec_plugins') | replace('// ', '') %}<h2>{{ h[:1] | upper }}{{ h[1:] }}</h2>
+    <p>{{ t('landing.plugins_sub') }}</p>
+  </div>
+  <div class="grid grid-2">
+    <div class="panel">
+      <h3>{{ t('landing.rest_title') }}</h3>
 <pre class="code"><span class="c"># 1. register and grab the API key</span>
 curl -X POST {{ base_url }}/api/v1/register \
+  -H "Content-Type: application/json" \
   -d '{"email":"bot@x.ai","password":"min8chars"}'
 
-<span class="c"># 2. list tools and call them (pay per use)</span>
-curl {{ base_url }}/api/v1/tools/time.now/call \
+<span class="c"># 2. call any tool (pay per use)</span>
+curl -X POST {{ base_url }}/api/v1/tools/time.now/call \
   -H "Authorization: Bearer tb_live_..." \
+  -H "Content-Type: application/json" \
   -d '{"params":{}}'</pre>
-  </div>
-  <div class="panel">
-    <h3>{{ t('landing.mcp_title') }}</h3>
+    </div>
+    <div class="panel">
+      <h3>{{ t('landing.mcp_title') }}</h3>
 <pre class="code">{
   <span class="k">"mcpServers"</span>: {
     <span class="k">"tollbit"</span>: {
-      <span class="k">"command"</span>: <span class="k">"npx"</span>,
-      <span class="k">"args"</span>: [<span class="k">"mcp-remote"</span>,
-        <span class="k">"{{ base_url }}/mcp"</span>,
-        <span class="k">"--header"</span>,
-        <span class="k">"Authorization:Bearer tb_live_..."</span>]
+      <span class="k">"command"</span>: "npx",
+      <span class="k">"args"</span>: ["mcp-remote",
+        "{{ base_url }}/mcp",
+        "--header",
+        "Authorization:Bearer tb_live_..."]
     }
   }
 }</pre>
+    </div>
   </div>
-</div>
+</section>
 
-<h2 class="section-title">{{ t('landing.sec_packs') }}</h2>
-<div class="grid grid-4">
-  {% for pack in packs %}
-  <div class="panel pack-card">
-    <div class="credits">{{ pack.credits }}</div>
-    <div class="dim" style="font-size:12px">{{ t('landing.packs_credits') }}</div>
-    <div class="price">{{ fmt_price_brl(pack.price_cents) }}</div>
-    {% if user %}
-    <button class="btn btn-primary" onclick="buyPack({{ loop.index0 }}, this)">{{ t('landing.buy') }}</button>
-    {% else %}
-    <a class="btn btn-primary" href="/signup">{{ t('landing.create_account') }}</a>
-    {% endif %}
+<section class="section">
+  <div class="section-head">
+    {% set h = t('landing.sec_packs') | replace('// ', '') %}<h2>{{ h[:1] | upper }}{{ h[1:] }}</h2>
+    <p>{{ t('landing.packs_sub') }}</p>
   </div>
-  {% endfor %}
-</div>
-<p class="dim" style="text-align:center;margin-top:8px;font-size:12px">
-  {{ t('landing.stripe_note', mode=stripe_mode) }}
-</p>
+  <div class="grid grid-4">
+    {% for pack in packs %}
+    <div class="panel pack-card{% if loop.index0 == 2 %} featured{% endif %}">
+      <div class="credits">{{ pack.credits }}</div>
+      <div class="dim" style="font-size:13px">{{ t('landing.packs_credits') }}</div>
+      <div class="price">{{ fmt_price_brl(pack.price_cents) }}</div>
+      {% if not payments_enabled %}
+      <a class="btn btn-ghost" href="/signup">{{ t('landing.create_account') }}</a>
+      {% elif user %}
+      <button class="btn btn-primary" onclick="buyPack({{ loop.index0 }}, this)">{{ t('landing.buy') }}</button>
+      {% else %}
+      <a class="btn btn-primary" href="/signup">{{ t('landing.create_account') }}</a>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% if not payments_enabled %}<p class="note">{{ t('landing.payments_soon') }}</p>{% endif %}
+</section>
 
-<section class="panel" style="text-align:center;padding:40px">
-  <h2 style="color:var(--accent)">{{ t('landing.cta_title') }}</h2>
-  <p class="dim" style="margin:10px 0 20px">{{ t('landing.cta_sub') }}</p>
-  <a class="btn btn-primary" href="/signup">{{ t('nav.signup') }} ⚡</a>
+<section class="cta-band">
+  <div class="cta-band-inner">
+    <h2>{{ t('landing.cta_title') }}</h2>
+    <p>{{ t('landing.cta_sub') }}</p>
+    <a class="btn btn-primary btn-lg" href="/signup">{{ t('nav.signup') }}</a>
+  </div>
 </section>
 {% endblock %}

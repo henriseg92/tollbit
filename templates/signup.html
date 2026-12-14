@@ -3,7 +3,7 @@
 {% block content %}
 <div class="auth-card panel">
   <h1>{{ t('signup.title') }}</h1>
-  <p class="sub">⚡ {{ t('signup.sub') }}</p>
+  <p class="sub">{{ t('signup.sub') }}</p>
   {% if error %}<div class="error-box">{{ error }}</div>{% endif %}
   <form method="post" action="/signup">
     <label>{{ t('login.email') }}</label>
@@ -15,7 +15,7 @@
     <label>{{ t('signup.referral') }}</label>
     <input type="text" name="referral_code" id="referral_code" placeholder="ex: X7K2QF" style="text-transform:uppercase">
     <div style="margin-top:18px">
-      <button class="btn btn-primary" type="submit" style="width:100%">{{ t('signup.submit') }} ⚡</button>
+      <button class="btn btn-primary" type="submit" style="width:100%">{{ t('signup.submit') }}</button>
     </div>
   </form>
   <p class="dim" style="margin-top:14px;text-align:center;font-size:12.5px">

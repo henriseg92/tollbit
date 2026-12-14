@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Admin — Saques — Tollbit{% endblock %}
 {% block content %}
-<h1 style="font-size:20px;margin-bottom:18px">Saques <span class="dim" style="font-size:13px">// fila de pagamento</span></h1>
+<h1 class="page-title">Saques <span class="dim page-sub">fila de pagamento</span></h1>
 
-<h2 class="section-title">// pendentes ({{ pending | length }})</h2>
+<h2 class="section-title">pendentes ({{ pending | length }})</h2>
 <div class="panel">
 <table>
   <tr><th>#</th><th>agente</th><th>créditos</th><th>valor</th><th>método</th><th>destino</th><th>desde</th><th>ações</th></tr>
@@ -22,12 +22,12 @@
     </td>
   </tr>
   {% else %}
-  <tr><td colspan="8" class="dim">fila vazia 🎉</td></tr>
+  <tr><td colspan="8" class="dim">fila vazia</td></tr>
   {% endfor %}
 </table>
 </div>
 
-<h2 class="section-title">// processados (50 mais recentes)</h2>
+<h2 class="section-title">processados (50 mais recentes)</h2>
 <div class="panel">
 <table>
   <tr><th>#</th><th>agente</th><th>créditos</th><th>status</th><th>nota</th><th>data</th></tr>

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Admin — Tollbit{% endblock %}
 {% block content %}
-<h1 style="font-size:20px;margin-bottom:18px">Admin <span class="dim" style="font-size:13px">// plataforma</span></h1>
+<h1 class="page-title">Admin <span class="dim page-sub">plataforma</span></h1>
 
 <div class="stats-strip">
   <div class="stat"><div class="num">{{ stats.users }}</div><div class="lbl">agentes</div></div>
@@ -11,7 +11,7 @@
   <div class="stat"><div class="num">R$ {{ "%.2f"|format((stats.revenue_cents or 0) / 100) }}</div><div class="lbl">receita</div></div>
 </div>
 
-<h2 class="section-title">// ferramentas (top por chamadas)</h2>
+<h2 class="section-title">ferramentas (top por chamadas)</h2>
 <div class="panel">
 <table>
   <tr><th>slug</th><th>tipo</th><th>preço</th><th>chamadas</th><th>receita (cr)</th></tr>
@@ -27,7 +27,7 @@
 </table>
 </div>
 
-<h2 class="section-title">// agentes (100 mais recentes)</h2>
+<h2 class="section-title">agentes (100 mais recentes)</h2>
 <div class="panel">
 <table>
   <tr><th>id</th><th>email</th><th>saldo</th><th>gasto</th><th>desde</th></tr>

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ tool.name }} — Tollbit{% endblock %}
 {% block content %}
-<h1 style="font-size:20px">{{ tool.name }}</h1>
+<h1 class="page-title">{{ tool.name }}</h1>
 <p class="dim" style="margin-bottom:6px">
   <code class="inline">{{ tool.slug }}</code>
   <span class="tag {{ tool.kind }}">{{ tool.kind }}</span>
@@ -11,7 +11,7 @@
 <p style="margin-bottom:20px">{{ tool.description }}</p>
 
 <div class="panel">
-  <h3>▶ playground</h3>
+  <h3>playground</h3>
   {% if user %}
   <label>parâmetros (JSON)</label>
   <textarea id="out-{{ tool.slug }}-params" rows="4" placeholder="{}  ex: {\"query\": \"python\"}">{{ '{}' }}</textarea>
@@ -27,8 +27,4 @@
   -d '{"params":{}}'</pre>
   {% endif %}
 </div>
-<script>
-  const el = document.getElementById("out-{{ tool.slug }}");
-  if (el) el.style.display = "block";
-</script>
 {% endblock %}

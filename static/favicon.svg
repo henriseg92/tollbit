@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Tollbit">
+  <defs>
+    <linearGradient id="tb-g" x1="0.35" y1="0" x2="0.75" y2="1">
+      <stop offset="0" stop-color="#19f0ff"/>
+      <stop offset="0.55" stop-color="#14a8ff"/>
+      <stop offset="1" stop-color="#1656ff"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#tb-g)" d="M35 4V16H54C54 22.6 50 27 43.5 27H35V44H54V59H36C27.7 59 22 53.3 22 45V17Z"/>
+  <rect x="12" y="18.5" width="7" height="7" rx="0.6" fill="#4fe6cf"/>
+  <rect x="3" y="28" width="7" height="7" rx="0.6" fill="#b6f24a"/>
+  <rect x="12" y="37.5" width="7" height="7" rx="0.6" fill="#1fb6f5"/>
+</svg>

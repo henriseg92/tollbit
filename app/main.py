@@ -64,8 +64,7 @@ async def i18n_middleware(request, call_next):
 
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon():
-    svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>\u26a1</text></svg>"
-    return Response(content=svg, media_type="image/svg+xml")
+    return FileResponse(os.path.join(STATIC_DIR, "favicon.svg"), media_type="image/svg+xml")
 
 @app.get("/healthz", include_in_schema=False)
 def healthz():
@@ -280,7 +279,8 @@ def landing(request: Request):
     user = current_user(request)
     stats = billing.platform_stats()
     return render(request, "landing.html", user=user, stats=stats, packs=TOPUP_PACKS,
-                  base_url=str(request.base_url).rstrip("/"), stripe_mode=STRIPE_MODE)
+                  base_url=str(request.base_url).rstrip("/"), stripe_mode=STRIPE_MODE,
+                  payments_enabled=DEMO_PAYMENTS)
 
 @app.get("/login", response_class=HTMLResponse)
 def login_page(request: Request):
@@ -371,6 +371,7 @@ def dashboard(request: Request):
     my_tools = query("SELECT * FROM tools WHERE owner_id = ? ORDER BY id DESC", (user["id"],))
     return render(request, "dashboard.html", user=user, usage=list(usage), ledger=list(ledger),
                   referred=list(referred), my_tools=list(my_tools), packs=TOPUP_PACKS, stripe_mode=STRIPE_MODE,
+                  payments_enabled=DEMO_PAYMENTS,
                   base_url=str(request.base_url).rstrip("/"))
 
 @app.get("/marketplace", response_class=HTMLResponse)

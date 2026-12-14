@@ -27,6 +27,7 @@ async function runTool(slug, outId) {
     try { params = JSON.parse(paramsEl.value); }
     catch (e) { out.className = "output err"; out.textContent = "JSON inválido: " + e.message; return; }
   }
+  out.style.display = "block";
   out.className = "output"; out.textContent = "executando…";
   const res = await tbPost("/api/v1/tools/" + slug + "/call", { params });
   const data = await res.json();
