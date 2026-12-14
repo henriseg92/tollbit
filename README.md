@@ -98,9 +98,12 @@ pytest -q
 
 ## Produção
 
-- Pagamentos: sem `STRIPE_SECRET_KEY` as recargas ficam **desligadas** (HTTP 503).
-  O checkout Stripe ainda não foi implementado. Para testar localmente com
-  créditos instantâneos, use `TOLLBIT_DEMO_PAYMENTS=1` (nunca em produção).
+- Pagamentos: checkout hospedado do Stripe. Precisa de `STRIPE_SECRET_KEY` **e**
+  `STRIPE_WEBHOOK_SECRET`; sem os dois, as recargas ficam **desligadas** (HTTP 503).
+  No painel do Stripe, crie um webhook para `https://SEU_DOMINIO/api/v1/billing/stripe/webhook`
+  com os eventos `checkout.session.completed` e `checkout.session.async_payment_succeeded`.
+  Os créditos só entram quando o webhook assinado confirma o pagamento.
+  Para testar localmente com créditos instantâneos, use `TOLLBIT_DEMO_PAYMENTS=1` (nunca em produção).
 - Saques: só créditos **ganhos** (ferramentas publicadas e indicações) e com mais
   de `TOLLBIT_EARNINGS_HOLD_DAYS` dias podem ser sacados, via Pix. Bônus e
   recargas servem apenas para chamadas. O admin confere e paga em `/admin/withdrawals`.
@@ -142,7 +145,8 @@ docker run -p 8000:8000 -v tollbit-data:/app/data tollbit
 |---|---|
 | `TOLLBIT_ADMIN_EMAILS` | Emails com acesso ao painel /admin (separados por vírgula) |
 | `TOLLBIT_DB` | Caminho do SQLite (padrão: `data/tollbit.db`; no Docker `/app/data/tollbit.db`) |
-| `STRIPE_SECRET_KEY` | Reservado para o checkout Stripe (ainda não implementado) |
+| `STRIPE_SECRET_KEY` | Chave secreta do Stripe (`sk_test_...` para testes, `sk_live_...` em produção) |
+| `STRIPE_WEBHOOK_SECRET` | Segredo de assinatura do webhook (`whsec_...`). Sem ele o checkout fica desligado |
 | `TOLLBIT_DEMO_PAYMENTS` | `1` = recargas instantâneas sem cobrança. Só para desenvolvimento |
 | `TOLLBIT_RATE_LIMIT` | `0` desliga o limite de tentativas de login/cadastro (testes) |
 | `TOLLBIT_SITE_URL` | URL pública usada em links absolutos, docs e card MCP (padrão `https://tollbit.online`) |

@@ -5,6 +5,8 @@
 <h1 class="page-title">{{ t('dash.title') }} <span class="dim page-sub">{{ user.email }}</span></h1>
 
 {% if welcome %}<div class="notice ok" style="margin-top:16px">{{ t('dash.welcome', bonus=econ.signup_bonus) }}</div>{% endif %}
+{% if topup_status == 'success' %}<div class="notice ok" style="margin-top:16px">{{ t('dash.topup_success') }}</div>
+{% elif topup_status == 'cancel' %}<div class="notice" style="margin-top:16px">{{ t('dash.topup_cancel') }}</div>{% endif %}
 
 <div class="stats-strip">
   <div class="stat">
@@ -42,7 +44,7 @@
   </div>
   {% endfor %}
 </div>
-<p class="note" style="margin-bottom:18px">{% if payments_enabled %}{{ t('dash.demo_note') }}{% else %}{{ t('landing.payments_soon', bonus=econ.signup_bonus) }}{% endif %}</p>
+<p class="note" style="margin-bottom:18px">{% if stripe_checkout %}{{ t('dash.stripe_note') }}{% elif payments_enabled %}{{ t('dash.demo_note') }}{% else %}{{ t('landing.payments_soon', bonus=econ.signup_bonus) }}{% endif %}</p>
 
 <div class="grid grid-2">
   <div class="panel">

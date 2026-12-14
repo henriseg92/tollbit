@@ -36,6 +36,7 @@ payments and disables rate limiting). CI runs them before every deploy.
 | -------------- | ------------------------------------------------ |
 | HTTP routes    | `app/main.py` — all web pages + `/api/v1/*` API  |
 | Config/packs   | `app/config.py` — credit value, fee %, top-up packs, Stripe mode |
+| Payments       | `app/payments.py` — Stripe Checkout sessions + signed webhook (`POST /api/v1/billing/stripe/webhook`). Credits are only added by a verified webhook, never by the success redirect |
 | Database       | `app/schema.py` (DDL), `app/db.py` (connection helpers) |
 | Billing/ledger | `app/billing.py` — charges, refunds, top-ups, signup bonus, referral earnings |
 | Outbound HTTP  | `app/net.py` — SSRF-safe requests (public hosts only, size cap) |

@@ -140,9 +140,10 @@ def log_call(request_id, user_id, tool_id, ok, cost, fee, latency_ms, params, er
 
 
 # ---------- top-ups ----------
-def create_topup(user_id, pack):
+def create_topup(user_id, pack, provider=None):
     return execute("INSERT INTO topups (user_id, credits, amount_cents, provider, status, created_at) VALUES (?,?,?,?,?,?)",
-                   (user_id, pack["credits"], pack["price_cents"], "demo" if STRIPE_MODE == "demo" else "stripe", "pending", now()))
+                   (user_id, pack["credits"], pack["price_cents"], provider or ("demo" if STRIPE_MODE == "demo" else "stripe"),
+                    "pending", now()))
 
 
 def confirm_topup(tid, provider="demo", bonus=0):

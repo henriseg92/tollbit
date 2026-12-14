@@ -308,7 +308,8 @@ def test_failed_publisher_call_moves_no_money(setup):
 
 def test_topup_disabled_without_payment_provider(setup, monkeypatch):
     from app import main as m
-    monkeypatch.setattr(m, "PAYMENTS_ENABLED", False)
+    monkeypatch.setattr(m, "DEMO_PAYMENTS", False)
+    monkeypatch.setattr(m.config, "STRIPE_SECRET_KEY", "")
     a = setup["a"]
     r = client.post("/api/v1/billing/topup", headers=auth(a["api_key"]), json={"pack_index": 0})
     assert r.status_code == 503

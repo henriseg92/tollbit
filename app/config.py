@@ -30,7 +30,10 @@ MIN_WITHDRAW_CREDITS = 2000         # R$ 20.00
 EARNINGS_HOLD_DAYS = int(os.environ.get("TOLLBIT_EARNINGS_HOLD_DAYS", "7"))
 
 STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
-STRIPE_MODE = "live" if STRIPE_SECRET_KEY else "demo"
+# Signing secret of the Stripe webhook endpoint (whsec_...). Required with the
+# secret key: credits are only added when a signed webhook confirms the payment.
+STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
+STRIPE_MODE = "live" if (STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET) else "demo"
 
 # Demo payments add credits instantly without charging anyone. They must never
 # be on in production, so they are opt-in: set TOLLBIT_DEMO_PAYMENTS=1 only for

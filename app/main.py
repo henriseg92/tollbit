@@ -20,6 +20,7 @@ from app import withdrawals
 from app import net
 from app import ratelimit
 from app import auth
+from app import payments
 from app import config
 from app.auth import SESSION_COOKIE, SESSION_TTL_SECONDS
 from app.config import (TOPUP_PACKS, STRIPE_MODE, PLATFORM_FEE_PCT, REFERRAL_SHARE_PCT,
@@ -32,15 +33,19 @@ TEMPLATE_DIR = os.path.join(BASE_DIR, "templates")
 STATIC_DIR = os.path.join(BASE_DIR, "static")
 SITE_URL = os.environ.get("TOLLBIT_SITE_URL", "https://tollbit.online").rstrip("/")
 CONTACT_EMAIL = os.environ.get("TOLLBIT_CONTACT_EMAIL", "contato@tollbit.online")
-PAYMENTS_ENABLED = DEMO_PAYMENTS   # flips to True once a real checkout exists
+def payments_enabled():
+    """Top-ups are open with a real Stripe checkout, or instant demo credits in development."""
+    return payments.stripe_enabled() or DEMO_PAYMENTS
 
 @asynccontextmanager
 async def lifespan(app):
     from app import schema as _schema
     log.warning("Tollbit starting - database at %s (this path MUST be on a persistent volume)", database.DB_PATH)
-    if not DEMO_PAYMENTS:
-        log.warning("No payment provider configured: top-ups are disabled (set STRIPE_SECRET_KEY, "
-                    "or TOLLBIT_DEMO_PAYMENTS=1 for local testing only)")
+    if payments.stripe_enabled():
+        log.warning("Stripe checkout enabled (%s key)", "TEST" if config.STRIPE_SECRET_KEY.startswith(("sk_test_", "rk_test_")) else "LIVE")
+    elif not DEMO_PAYMENTS:
+        log.warning("No payment provider configured: top-ups are disabled (set STRIPE_SECRET_KEY and "
+                    "STRIPE_WEBHOOK_SECRET, or TOLLBIT_DEMO_PAYMENTS=1 for local testing only)")
     _schema.init_schema()
     withdrawals.init_withdrawals_db()
     with db() as c:
@@ -149,7 +154,8 @@ def render(request, name, **ctx):
     ctx.setdefault("fmt_price_brl", lambda cents: currency.format_price_from_brl(cents, cur))
     ctx.setdefault("fmt_brl", lambda credits: currency.format_price(credits, "BRL"))
     ctx.setdefault("base_url", SITE_URL)
-    ctx.setdefault("payments_enabled", PAYMENTS_ENABLED)
+    ctx.setdefault("payments_enabled", payments_enabled())
+    ctx.setdefault("stripe_checkout", payments.stripe_enabled())
     if ctx.get("user") is not None and "is_admin_user" not in ctx:
         ctx["is_admin_user"] = is_admin(ctx["user"])
     status_code = ctx.pop("status_code", 200)
@@ -213,9 +219,10 @@ def x402_response(user, tool):
                 "credit_value": "1 credit = BRL 0.01",
                 "currency": "BRL-CREDIT",
                 "pay_to": "/api/v1/billing/topup",
-                "payments_available": PAYMENTS_ENABLED,
-                "instructions": ("POST /api/v1/billing/topup with a pack_index, then call the tool again."
-                                 if PAYMENTS_ENABLED else "Top-ups are not open yet; call the tool again once credits are added."),
+                "payments_available": payments_enabled(),
+                "instructions": ("POST /api/v1/billing/topup with a pack_index. With live payments the answer has a "
+                                 "checkout_url: a human pays there, then call the tool again."
+                                 if payments_enabled() else "Top-ups are not open yet; call the tool again once credits are added."),
                 "topup_packs": public_packs(),
             },
         },
@@ -444,7 +451,8 @@ def dashboard(request: Request):
     return render(request, "dashboard.html", user=user, usage=list(usage), ledger=list(ledger),
                   referred=list(referred), my_tools=list(my_tools), packs=TOPUP_PACKS,
                   referral_earned=referral_earned, withdrawable=billing.withdrawable_credits(user["id"]),
-                  welcome=request.query_params.get("welcome") == "1")
+                  welcome=request.query_params.get("welcome") == "1",
+                  topup_status=request.query_params.get("topup") if request.query_params.get("topup") in ("success", "cancel") else None)
 
 @app.get("/marketplace", response_class=HTMLResponse)
 def marketplace(request: Request):
@@ -600,25 +608,56 @@ class TopupIn(BaseModel):
 
 @app.post("/api/v1/billing/topup")
 def api_topup(request: Request, body: TopupIn = None):
+    """Buy a credit pack. With Stripe: returns a `checkout_url` (hosted payment
+    page); credits are added when Stripe confirms the payment. In demo mode
+    (development only) credits are added instantly."""
     user = api_user(request)
     idx = body.pack_index if body else 0
     if not (0 <= idx < len(TOPUP_PACKS)):
         raise HTTPException(400, "invalid pack_index")
     pack = TOPUP_PACKS[idx]
-    if not PAYMENTS_ENABLED:
-        # no real checkout yet (Stripe/Pix): refuse instead of creating orphan top-ups
+    if payments.stripe_enabled():
+        tid = billing.create_topup(user["id"], pack, provider="stripe")
+        try:
+            _, url = payments.create_checkout(tid, user, pack, SITE_URL)
+        except payments.PaymentError:
+            execute("UPDATE topups SET status = 'failed' WHERE id = ?", (tid,))
+            raise HTTPException(502, "payment provider unavailable, try again in a few minutes")
+        return {"provider": "stripe", "topup_id": tid, "checkout_url": url,
+                "credits": pack["credits"], "bonus_credits": pack["bonus"], "price_brl": pack["price_cents"] / 100,
+                "status_url": f"/api/v1/billing/status/{tid}",
+                "note": "open checkout_url to pay; credits are added as soon as the payment is confirmed."}
+    if not DEMO_PAYMENTS:
+        # no checkout configured: refuse instead of creating orphan top-ups
         raise HTTPException(503, "payments are not available yet")
-    tid = billing.create_topup(user["id"], pack)
+    tid = billing.create_topup(user["id"], pack, provider="demo")
     billing.confirm_topup(tid, provider="demo", bonus=pack["bonus"])
     return {"provider": "demo", "topup_id": tid, "credits": pack["credits"], "bonus_credits": pack["bonus"],
             "balance_credits": one("SELECT balance_credits FROM users WHERE id = ?", (user["id"],))["balance_credits"],
             "note": "demo mode: credits added instantly, nothing was charged."}
 
 
+@app.post("/api/v1/billing/stripe/webhook", include_in_schema=False)
+async def stripe_webhook(request: Request):
+    """Stripe -> Tollbit payment confirmations. Signature-checked; idempotent."""
+    if not payments.stripe_enabled():
+        raise HTTPException(404, "not found")
+    payload = await request.body()
+    try:
+        payments.verify_signature(payload, request.headers.get("stripe-signature", ""), config.STRIPE_WEBHOOK_SECRET)
+        event = payments.parse_event(payload)
+    except payments.PaymentError as e:
+        log.warning("Rejected Stripe webhook: %s", e)
+        raise HTTPException(400, "invalid webhook")
+    result = payments.handle_event(event, billing.confirm_topup)
+    log.info("Stripe %s %s -> %s", event.get("type"), event.get("id"), result)
+    return {"received": True, "result": result}
+
+
 @app.get("/api/v1/billing/packs")
 def api_packs():
     """Public list of credit packs (1 credit = R$ 0.01)."""
-    return {"credit_value": "1 credit = BRL 0.01", "payments_available": PAYMENTS_ENABLED, "packs": public_packs()}
+    return {"credit_value": "1 credit = BRL 0.01", "payments_available": payments_enabled(), "packs": public_packs()}
 
 @app.get("/api/v1/billing/status/{tid}")
 def api_topup_status(request: Request, tid: int):

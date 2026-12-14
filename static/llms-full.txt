@@ -117,8 +117,9 @@ Other responses: 404 tool not found; 422 execution failed (failed calls are refu
       -H "Content-Type: application/json" \
       -d '{"pack_index": 1}'
 
-While card/Pix checkout is not open, `payments_available` is false and the top-up endpoint answers
-HTTP 503; every new account still has its 100 bonus credits to use.
+The answer contains a `checkout_url` (Stripe). A human opens it and pays; credits are added
+as soon as Stripe confirms the payment. Poll `status_url` (`GET /api/v1/billing/status/{topup_id}`)
+until `status` is `paid`. If `payments_available` is false, the top-up endpoint answers HTTP 503.
 
 ## Example 5 — publish your own tool (sell a tool)
 

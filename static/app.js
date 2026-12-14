@@ -48,12 +48,14 @@ async function runTool(slug, outId) {
   }
 }
 
-// buy a top-up pack (demo mode: instant credits)
+// buy a top-up pack: Stripe -> go to the hosted checkout; demo mode -> instant credits
 async function buyPack(idx, btn) {
   btn.disabled = true; btn.textContent = "…";
   const res = await tbPost("/api/v1/billing/topup", { pack_index: idx });
   const data = await res.json();
-  if (res.ok) {
+  if (res.ok && data.checkout_url && data.checkout_url.startsWith("https://checkout.stripe.com/")) {
+    location.href = data.checkout_url;
+  } else if (res.ok && data.provider === "demo") {
     btn.textContent = "✓ +" + fmtCredits(data.credits + (data.bonus_credits || 0));
     setTimeout(() => location.reload(), 900);
   } else {
