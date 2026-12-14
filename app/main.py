@@ -1,5 +1,5 @@
 """Tollbit - main FastAPI application (part 1: setup, auth, web pages)."""
-import os, json, time, uuid, secrets
+import os, re, json, time, uuid, secrets, logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Response, HTTPException, Depends
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, FileResponse
@@ -17,7 +17,12 @@ from app import tools_builtin
 from app import i18n
 from app import currency
 from app import withdrawals
-from app.config import TOPUP_PACKS, STRIPE_MODE, PLATFORM_FEE_PCT, REFERRAL_SHARE_PCT, SIGNUP_BONUS_CREDITS
+from app import net
+from app import ratelimit
+from app.config import (TOPUP_PACKS, STRIPE_MODE, PLATFORM_FEE_PCT, REFERRAL_SHARE_PCT,
+                        SIGNUP_BONUS_CREDITS, DEMO_PAYMENTS)
+
+log = logging.getLogger("tollbit")
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEMPLATE_DIR = os.path.join(BASE_DIR, "templates")
@@ -28,6 +33,10 @@ SESSION_TTL_SECONDS = 60 * 60 * 24 * 30
 @asynccontextmanager
 async def lifespan(app):
     from app import schema as _schema
+    log.warning("Tollbit starting - database at %s (this path MUST be on a persistent volume)", database.DB_PATH)
+    if STRIPE_MODE == "demo" and not DEMO_PAYMENTS:
+        log.warning("No payment provider configured: top-ups are disabled (set STRIPE_SECRET_KEY, "
+                    "or TOLLBIT_DEMO_PAYMENTS=1 for local testing only)")
     _schema.init_schema()
     withdrawals.init_withdrawals_db()
     with db() as c:
@@ -57,6 +66,26 @@ async def i18n_middleware(request, call_next):
 async def favicon():
     svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>\u26a1</text></svg>"
     return Response(content=svg, media_type="image/svg+xml")
+
+@app.get("/healthz", include_in_schema=False)
+def healthz():
+    database.scalar("SELECT 1")
+    return {"ok": True}
+
+def set_session_cookie(request, resp, token):
+    resp.set_cookie(SESSION_COOKIE, token, max_age=SESSION_TTL_SECONDS, httponly=True, samesite="lax",
+                    secure=request.url.scheme == "https")
+
+def safe_back_url(request):
+    """Where to send the user back to: the Referer, but only if it is on this site."""
+    from urllib.parse import urlparse
+    ref = urlparse(request.headers.get("referer") or "")
+    if ref.netloc and ref.netloc == request.url.netloc and ref.path.startswith("/"):
+        return ref.path + (("?" + ref.query) if ref.query else "")
+    return "/"
+
+def is_admin(user):
+    return withdrawals._admin(user)
 
 def create_session(user_id):
     token = secrets.token_urlsafe(32)
@@ -107,10 +136,7 @@ def render(request, name, **ctx):
 async def set_lang(request: Request, code: str):
     """Set the `lang` cookie (and persist it for logged-in users), then go back."""
     resolved = i18n.normalize(code) or "en"
-    target = request.headers.get("referer") or "/"
-    if not target.startswith("http"):
-        target = "/"
-    resp = RedirectResponse(target, status_code=303)
+    resp = RedirectResponse(safe_back_url(request), status_code=303)
     resp.set_cookie(i18n.LANG_COOKIE, resolved, max_age=60 * 60 * 24 * 365, samesite="lax")
     user = get_session_user(request)
     if user:
@@ -122,10 +148,7 @@ async def set_lang(request: Request, code: str):
 async def set_cur(request: Request, code: str):
     """Set the `cur` cookie (and persist it for logged-in users), then go back."""
     resolved = currency._norm(code) or "USD"
-    target = request.headers.get("referer") or "/"
-    if not target.startswith("http"):
-        target = "/"
-    resp = RedirectResponse(target, status_code=303)
+    resp = RedirectResponse(safe_back_url(request), status_code=303)
     resp.set_cookie(currency.CUR_COOKIE, resolved, max_age=60 * 60 * 24 * 365, samesite="lax")
     user = get_session_user(request)
     if user:
@@ -151,63 +174,59 @@ def x402_response(user, tool):
     )
 
 
-# ---------- publisher tool proxy (with SSRF guard) ----------
-import ipaddress, socket
-from urllib.parse import urlparse
+# ---------- publisher tool proxy (with SSRF guard, see app/net.py) ----------
 import httpx
+from urllib.parse import urlencode
 
-def _is_private(host):
-    try:
-        infos = socket.getaddrinfo(host, None)
-    except socket.gaierror:
-        return True
-    for info in infos:
-        ip = ipaddress.ip_address(info[4][0])
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
-            return True
-    return False
+ALLOWED_METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
+# headers a publisher may not set on the proxied request
+FORBIDDEN_HEADERS = {"host", "content-length", "transfer-encoding", "connection", "cookie"}
 
 def run_publisher_call(tool, params):
     url = tool["endpoint_url"]
-    parsed = urlparse(url)
-    if parsed.scheme not in ("http", "https") or not parsed.hostname:
-        return False, None, "invalid endpoint url"
-    if _is_private(parsed.hostname):
-        return False, None, "endpoint not allowed (private/loopback host blocked)"
     method = (tool["endpoint_method"] or "POST").upper()
+    if method not in ALLOWED_METHODS:
+        return False, None, "invalid endpoint method"
     headers = {"User-Agent": "Tollbit/1.0", "Accept": "application/json"}
     try:
-        headers.update(json.loads(tool["headers_json"] or "{}"))
+        extra = json.loads(tool["headers_json"] or "{}")
+        headers.update({str(k): str(v) for k, v in extra.items() if str(k).lower() not in FORBIDDEN_HEADERS})
     except Exception:
         pass
     body = None
     tpl = tool["body_template"] or ""
     if tpl:
-        filled = tpl
-        for k, v in (params or {}).items():
-            filled = filled.replace("{{" + k + "}}", str(v))
         if method == "GET":
             return False, None, "GET with body_template not supported; use POST"
-        body = json.dumps(json.loads(filled) if filled.strip().startswith("{") else {"input": filled})
+        filled = tpl
+        for k, v in (params or {}).items():
+            # JSON-escape the value so params can never break out of the template
+            filled = filled.replace("{{" + k + "}}", json.dumps(str(v))[1:-1])
+        try:
+            payload = json.loads(filled) if filled.strip().startswith("{") else {"input": filled}
+        except ValueError:
+            return False, None, "body_template did not produce valid JSON"
+        body = json.dumps(payload)
         headers["Content-Type"] = "application/json"
     else:
         if method == "GET" and params:
-            from urllib.parse import urlencode
-            url = url + ("?" if "?" in url else "&") + urlencode(params)
+            url = url + ("&" if "?" in url else "?") + urlencode(params)
         else:
             body = json.dumps(params or {})
             headers["Content-Type"] = "application/json"
     t0 = time.time()
     try:
-        r = httpx.request(method, url, headers=headers, content=body, timeout=30, follow_redirects=False)
+        r, raw, _ = net.safe_request(method, url, headers=headers, content=body, timeout=30)
         latency = int((time.time() - t0) * 1000)
-        try:
-            data = r.json()
-        except Exception:
-            data = r.text[:2000]
         if r.status_code >= 400:
             return False, None, f"endpoint returned HTTP {r.status_code}"
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            data = raw.decode("utf-8", errors="replace")[:2000]
         return True, {"status": r.status_code, "data": data, "latency_ms": latency}, None
+    except net.BlockedURL as e:
+        return False, None, f"endpoint not allowed: {e}"
     except Exception as e:
         return False, None, f"endpoint error: {type(e).__name__}"
 
@@ -216,31 +235,39 @@ def run_publisher_call(tool, params):
 def execute_call(user, tool, params):
     """Bill + execute one tool call for an authenticated user.
     Returns (status, payload) where status is 'ok' | 'payment_required' | 'error'."""
-    tool = tool_by_slug(tool["slug"])
+    slug = tool["slug"]
+    tool = tool_by_slug(slug)
     if not tool:
-        return "error", {"error": "tool_not_found", "message": f"tool '{tool['slug']}' not found or inactive"}
+        return "error", {"error": "tool_not_found", "message": f"tool '{slug}' not found or inactive"}
+    if params is None:
+        params = {}
+    if not isinstance(params, dict):
+        return "error", {"tool": slug, "cost_credits": 0, "error": "params must be a JSON object"}
     price = int(tool["price_credits"])
     request_id = str(uuid.uuid4())
     if price > 0:
         ok, cost, fee, err = billing.charge_for_call(user, tool)
         if not ok:
+            balance = database.scalar("SELECT balance_credits FROM users WHERE id = ?", (user["id"],), default=0)
             return "payment_required", {"error": "insufficient_credits", "needed_credits": price,
-                                          "balance": user["balance_credits"],
-                                          "topup": TOPUP_PACKS[0]}
+                                        "balance": balance, "topup": TOPUP_PACKS[0]}
     else:
-        ok, cost, fee, err = True, 0, 0, None
-        with db() as c:
-            execute("UPDATE tools SET call_count = call_count + 1 WHERE id = ?", (tool["id"],))
-    if tool["kind"] == "publisher":
-        run_ok, result, run_err = run_publisher_call(tool, params)
-    else:
-        run_ok, result, run_err = tools_builtin.execute_tool(tool["slug"], params)
+        cost, fee = 0, 0
+        execute("UPDATE tools SET call_count = call_count + 1 WHERE id = ?", (tool["id"],))
+    try:
+        if tool["kind"] == "publisher":
+            run_ok, result, run_err = run_publisher_call(tool, params)
+        else:
+            run_ok, result, run_err = tools_builtin.execute_tool(tool["slug"], params)
+    except Exception as e:  # defensive: a crash must still refund the caller
+        log.exception("tool %s crashed", slug)
+        run_ok, result, run_err = False, None, f"internal error: {type(e).__name__}"
+    if not run_ok and cost > 0:
+        billing.refund_call(user["id"], tool, cost)
+        cost, fee = 0, 0
     billing.log_call(request_id, user["id"], tool["id"], run_ok, cost, fee,
                      int(result.get("latency_ms", 0)) if isinstance(result, dict) else 0,
                      params, run_err)
-    if not run_ok and cost > 0:
-        billing.add_credits(user["id"], cost, "refund", f"failed call:{tool['slug']}")
-        cost = 0
     if run_ok:
         return "ok", {"request_id": request_id, "tool": tool["slug"], "cost_credits": cost, "result": result}
     return "error", {"request_id": request_id, "tool": tool["slug"], "cost_credits": 0,
@@ -264,18 +291,36 @@ async def login(request: Request):
     form = await request.form()
     email = str(form.get("email", "")).strip().lower()
     password = str(form.get("password", ""))
+    if not ratelimit.allow("login", ratelimit.client_ip(request), 10, 60):
+        locale = getattr(request.state, "locale", "en")
+        return render(request, "login.html", user=None, error=i18n.t(locale, "err.login_invalid"))
     user = one("SELECT * FROM users WHERE email = ?", (email,))
     if not user or not security.verify_password(password, user["password_hash"]):
         locale = getattr(request.state, "locale", "en")
         return render(request, "login.html", user=None, error=i18n.t(locale, "err.login_invalid"))
     token = create_session(user["id"])
     resp = RedirectResponse("/dashboard", status_code=303)
-    resp.set_cookie(SESSION_COOKIE, token, max_age=SESSION_TTL_SECONDS, httponly=True, samesite="lax")
+    set_session_cookie(request, resp, token)
     return resp
 
 @app.get("/signup", response_class=HTMLResponse)
 def signup_page(request: Request, ref: str = ""):
     return render(request, "signup.html", user=None, ref=ref)
+
+EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
+
+def create_user(email, password, name, referrer):
+    """Insert a user + signup bonus atomically. Returns the id, or None if the email exists."""
+    import sqlite3
+    try:
+        with db() as c:
+            uid = c.execute("INSERT INTO users (email, password_hash, name, api_key, referral_code, referred_by, balance_credits, created_at) VALUES (?,?,?,?,?,?,?,?)",
+                            (email, security.hash_password(password), (name or None) and name[:100], security.new_api_key(),
+                             security.new_referral_code(), referrer["id"] if referrer else None, 0, now())).lastrowid
+            billing.grant_signup_bonus(uid)
+        return uid
+    except sqlite3.IntegrityError:
+        return None
 
 @app.post("/signup")
 async def signup(request: Request):
@@ -285,22 +330,22 @@ async def signup(request: Request):
     name = str(form.get("name", "")).strip() or None
     ref_code = str(form.get("referral_code", "")).strip().upper()
     locale = getattr(request.state, "locale", "en")
-    if not email or not password or len(password) < 8:
+    if not EMAIL_RE.match(email) or len(password) < 8:
         return render(request, "signup.html", user=None, error=i18n.t(locale, "err.signup_invalid"), ref=ref_code)
+    if not ratelimit.allow("signup", ratelimit.client_ip(request), 5, 3600):
+        return render(request, "signup.html", user=None, error="Too many sign-ups from this network. Try again later.", ref=ref_code)
     if one("SELECT id FROM users WHERE email = ?", (email,)):
         return render(request, "signup.html", user=None, error=i18n.t(locale, "err.signup_exists"), ref=ref_code)
     referrer = one("SELECT id FROM users WHERE referral_code = ?", (ref_code,)) if ref_code else None
-    pw = security.hash_password(password)
-    key = security.new_api_key()
-    code = security.new_referral_code()
-    uid = execute("INSERT INTO users (email, password_hash, name, api_key, referral_code, referred_by, balance_credits, created_at) VALUES (?,?,?,?,?,?,?,?)",
-                  (email, pw, name, key, code, referrer["id"] if referrer else None, 0, now()))
-    billing.grant_signup_bonus(uid)
+    uid = create_user(email, password, name, referrer)
+    if uid is None:
+        return render(request, "signup.html", user=None, error=i18n.t(locale, "err.signup_exists"), ref=ref_code)
     token = create_session(uid)
     resp = RedirectResponse("/dashboard?welcome=1", status_code=303)
-    resp.set_cookie(SESSION_COOKIE, token, max_age=SESSION_TTL_SECONDS, httponly=True, samesite="lax")
+    set_session_cookie(request, resp, token)
     return resp
 
+@app.post("/logout")
 @app.get("/logout")
 def logout(request: Request):
     token = request.cookies.get(SESSION_COOKIE)
@@ -321,7 +366,8 @@ def dashboard(request: Request):
     user = require_page_user(request)
     usage = query("SELECT substr(created_at,1,10) AS day, COUNT(*) AS calls, SUM(cost_credits) AS credits FROM calls WHERE user_id = ? GROUP BY day ORDER BY day DESC LIMIT 14", (user["id"],))
     ledger = query("SELECT * FROM ledger WHERE user_id = ? ORDER BY id DESC LIMIT 25", (user["id"],))
-    referred = query("SELECT email, balance_credits, total_spent_credits, created_at FROM users WHERE referred_by = ? ORDER BY id DESC LIMIT 20", (user["id"],))
+    referred = [{"email": mask_email(r["email"]), "total_spent_credits": r["total_spent_credits"], "created_at": r["created_at"]}
+                for r in query("SELECT email, total_spent_credits, created_at FROM users WHERE referred_by = ? ORDER BY id DESC LIMIT 20", (user["id"],))]
     my_tools = query("SELECT * FROM tools WHERE owner_id = ? ORDER BY id DESC", (user["id"],))
     return render(request, "dashboard.html", user=user, usage=list(usage), ledger=list(ledger),
                   referred=list(referred), my_tools=list(my_tools), packs=TOPUP_PACKS, stripe_mode=STRIPE_MODE,
@@ -351,19 +397,20 @@ class RegisterIn(BaseModel):
     referral_code: Optional[str] = None
 
 @app.post("/api/v1/register")
-def api_register(body: RegisterIn):
+def api_register(request: Request, body: RegisterIn):
     email = body.email.strip().lower()
-    if not email or "@" not in email:
+    if not EMAIL_RE.match(email):
         raise HTTPException(400, "invalid email")
     if len(body.password) < 8:
         raise HTTPException(400, "password must have 8+ characters")
+    if not ratelimit.allow("signup", ratelimit.client_ip(request), 5, 3600):
+        raise HTTPException(429, "too many registrations from this network, try again later")
     if one("SELECT id FROM users WHERE email = ?", (email,)):
         raise HTTPException(409, "email already registered")
     referrer = one("SELECT id FROM users WHERE referral_code = ?", (body.referral_code.strip().upper(),)) if body.referral_code else None
-    uid = execute("INSERT INTO users (email, password_hash, name, api_key, referral_code, referred_by, balance_credits, created_at) VALUES (?,?,?,?,?,?,?,?)",
-                  (email, security.hash_password(body.password), body.name, security.new_api_key(),
-                   security.new_referral_code(), referrer["id"] if referrer else None, 0, now()))
-    billing.grant_signup_bonus(uid)
+    uid = create_user(email, body.password, body.name, referrer)
+    if uid is None:
+        raise HTTPException(409, "email already registered")
     user = one("SELECT * FROM users WHERE id = ?", (uid,))
     return {"api_key": user["api_key"], "referral_code": user["referral_code"],
             "balance_credits": user["balance_credits"], "bonus_credits": SIGNUP_BONUS_CREDITS,
@@ -407,6 +454,8 @@ def api_call(request: Request, slug: str, body: CallIn = None):
     return payload
 
 
+SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{2,63}$")
+
 class PublishIn(BaseModel):
     slug: str
     name: str
@@ -422,16 +471,25 @@ class PublishIn(BaseModel):
 def api_publish(request: Request, body: PublishIn):
     user = api_user(request)
     slug = body.slug.strip().lower().replace(" ", "-")
-    if not slug.isidentifier() and not all(c.isalnum() or c in "-_." for c in slug):
-        raise HTTPException(400, "invalid slug")
+    if not SLUG_RE.match(slug):
+        raise HTTPException(400, "invalid slug (use 3-64 chars: a-z, 0-9, '-', '_', '.')")
     if one("SELECT id FROM tools WHERE slug = ?", (slug,)):
         raise HTTPException(409, "slug already taken")
     if body.price_credits < 1 or body.price_credits > 10000:
         raise HTTPException(400, "price_credits must be 1..10000")
+    if not body.name.strip() or len(body.name) > 100 or len(body.description or "") > 2000:
+        raise HTTPException(400, "name is required (max 100 chars); description max 2000 chars")
+    method = (body.endpoint_method or "POST").upper()
+    if method not in ALLOWED_METHODS:
+        raise HTTPException(400, "endpoint_method must be one of " + ", ".join(ALLOWED_METHODS))
+    try:
+        net.check_url(body.endpoint_url.strip())
+    except net.BlockedURL as e:
+        raise HTTPException(400, f"endpoint_url: {e}")
     tid = execute("INSERT INTO tools (slug, name, description, category, price_credits, kind, owner_id, endpoint_url, endpoint_method, body_template, headers_json, active, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?)",
                   (slug, body.name.strip(), body.description or "", body.category or "general",
                    body.price_credits, "publisher", user["id"], body.endpoint_url.strip(),
-                   (body.endpoint_method or "POST").upper(), body.body_template or "",
+                   method, body.body_template or "",
                    json.dumps(body.headers or {}), now()))
     return {"published": True, "tool_id": tid, "slug": slug,
             "economics": f"each call: you earn {body.price_credits * (100 - PLATFORM_FEE_PCT) // 100} credits, platform keeps {PLATFORM_FEE_PCT}%"}
@@ -446,6 +504,12 @@ def api_topup(request: Request, body: TopupIn = None):
     if not (0 <= idx < len(TOPUP_PACKS)):
         raise HTTPException(400, "invalid pack_index")
     pack = TOPUP_PACKS[idx]
+    if STRIPE_MODE == "demo" and not DEMO_PAYMENTS:
+        raise HTTPException(503, "payments are not available yet")
+    if STRIPE_MODE == "live":
+        # Stripe checkout is not implemented yet: refuse instead of creating
+        # orphan 'pending' top-ups with a checkout URL that does not exist.
+        raise HTTPException(503, "payments are not available yet")
     tid = billing.create_topup(user["id"], pack)
     if STRIPE_MODE == "demo":
         billing.confirm_topup(tid, provider="demo")
@@ -466,23 +530,30 @@ def api_topup_status(request: Request, tid: int):
 @app.get("/api/v1/ledger")
 def api_ledger(request: Request, limit: int = 50):
     user = api_user(request)
-    rows = query("SELECT delta, kind, note, created_at FROM ledger WHERE user_id = ? ORDER BY id DESC LIMIT ?", (user["id"], min(limit, 500)))
+    rows = query("SELECT delta, kind, note, created_at FROM ledger WHERE user_id = ? ORDER BY id DESC LIMIT ?", (user["id"], max(1, min(limit, 500))))
     return {"balance_credits": user["balance_credits"], "ledger": [dict(r) for r in rows]}
 
 @app.get("/api/v1/usage")
 def api_usage(request: Request, days: int = 30):
     user = api_user(request)
-    rows = query("SELECT substr(created_at,1,10) AS day, COUNT(*) AS calls, SUM(cost_credits) AS credits, SUM(ok) AS ok_calls FROM calls WHERE user_id = ? GROUP BY day ORDER BY day DESC LIMIT ?", (user["id"], min(days, 365)))
+    rows = query("SELECT substr(created_at,1,10) AS day, COUNT(*) AS calls, SUM(cost_credits) AS credits, SUM(ok) AS ok_calls FROM calls WHERE user_id = ? GROUP BY day ORDER BY day DESC LIMIT ?", (user["id"], max(1, min(days, 365))))
     return {"usage": [dict(r) for r in rows]}
 
 @app.get("/api/v1/referrals")
 def api_referrals(request: Request):
     user = api_user(request)
-    rows = query("SELECT u.email, u.balance_credits, u.total_spent_credits, u.created_at, (SELECT SUM(delta) FROM ledger WHERE user_id = ? AND kind = 'referral_earn') AS earned FROM users u WHERE u.referred_by = ? ORDER BY u.id DESC", (user["id"], user["id"]))
+    rows = query("SELECT email, created_at FROM users WHERE referred_by = ? ORDER BY id DESC LIMIT 500", (user["id"],))
+    earned = database.scalar("SELECT COALESCE(SUM(delta), 0) FROM ledger WHERE user_id = ? AND kind = 'referral_earn'", (user["id"],), default=0)
     return {"referral_code": user["referral_code"],
             "share_pct": REFERRAL_SHARE_PCT,
             "signup_url": f"/signup?ref={user['referral_code']}",
-            "referrals": [dict(r) for r in rows]}
+            "earned_credits": earned,
+            # other users' balances/spend are private: only a masked email is shared
+            "referrals": [{"email": mask_email(r["email"]), "created_at": r["created_at"]} for r in rows]}
+
+def mask_email(email):
+    name, _, domain = (email or "").partition("@")
+    return (name[:2] + "***@" + domain) if domain else "***"
 
 
 # ---------- MCP (JSON-RPC) ----------
@@ -490,12 +561,21 @@ def api_referrals(request: Request):
 async def mcp_endpoint(request: Request):
     auth = request.headers.get("authorization", "")
     key = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
-    user = one("SELECT * FROM users WHERE api_key = ?", (key,)) if key else None
+    user = one("SELECT * FROM users WHERE api_key = ?", (key,)) if key.startswith(security.API_PREFIX) else None
     if not user:
-        return JSONResponse({"jsonrpc": "2.0", "error": {"code": -32001, "message": "unauthorized: use Authorization: Bearer tb_live_..."}}, status_code=401)
-    body = await request.json()
-    with db() as c:
-        return mcp.handle_mcp(c, user, body)
+        return JSONResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32001, "message": "unauthorized: use Authorization: Bearer tb_live_..."}}, status_code=401)
+    try:
+        body = await request.json()
+    except ValueError:
+        return JSONResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}}, status_code=400)
+    if not isinstance(body, dict):
+        return JSONResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "invalid request (batches are not supported)"}}, status_code=400)
+    if "id" not in body:
+        # JSON-RPC notification (e.g. notifications/initialized): no response body
+        return Response(status_code=202)
+    # tools run outside any DB transaction (they may take seconds); billing commits on its own
+    from starlette.concurrency import run_in_threadpool
+    return await run_in_threadpool(mcp.handle_mcp, None, user, body)
 
 # ---------- machine-readable discovery ----------
 def _discovery_file(name, media_type):
@@ -573,9 +653,7 @@ def privacy_page(request: Request):
 @app.get("/admin", response_class=HTMLResponse)
 def admin_page(request: Request):
     user = require_page_user(request)
-    emails = os.environ.get("TOLLBIT_ADMIN_EMAILS", "").split(",")
-    is_admin = user["is_admin"] or (user["email"] in [e.strip() for e in emails if e.strip()])
-    if not is_admin:
+    if not is_admin(user):
         raise HTTPException(403, "admin only")
     stats = billing.platform_stats()
     users = query("SELECT id, email, balance_credits, total_spent_credits, created_at FROM users ORDER BY id DESC LIMIT 100")
@@ -588,14 +666,13 @@ def withdrawals_page(request: Request):
     user = require_page_user(request)
     rows = query("SELECT * FROM withdrawals WHERE user_id = ? ORDER BY id DESC LIMIT 50", (user["id"],))
     return render(request, "withdrawals.html", user=user, withdrawals=[dict(r) for r in rows],
-                  min_credits=withdrawals.MIN_WITHDRAW_CREDITS, stripe_mode=STRIPE_MODE)
+                  min_credits=withdrawals.MIN_WITHDRAW_CREDITS, stripe_mode=STRIPE_MODE,
+                  withdrawable=billing.withdrawable_credits(user["id"]))
 
 @app.get("/admin/withdrawals", response_class=HTMLResponse)
 def admin_withdrawals_page(request: Request):
     user = require_page_user(request)
-    emails = os.environ.get("TOLLBIT_ADMIN_EMAILS", "").split(",")
-    is_admin = user["is_admin"] or (user["email"] in [e.strip() for e in emails if e.strip()])
-    if not is_admin:
+    if not is_admin(user):
         raise HTTPException(403, "admin only")
     pending = query("SELECT w.*, u.email FROM withdrawals w JOIN users u ON u.id = w.user_id WHERE w.status = 'pending' ORDER BY w.id ASC")
     done = query("SELECT w.*, u.email FROM withdrawals w JOIN users u ON u.id = w.user_id WHERE w.status != 'pending' ORDER BY w.id DESC LIMIT 50")

@@ -61,7 +61,7 @@ function markPaid(id) {
 }
 function reject(id) {
   const reason = prompt('Motivo da rejeição:') || '';
-  api('/api/v1/admin/withdrawals/' + id + '/reject', reason);
+  api('/api/v1/admin/withdrawals/' + id + '/reject', {reason: reason});
 }
 </script>
 {% endblock %}

@@ -2,7 +2,11 @@ import json, time, hashlib, re, html
 from datetime import datetime, timezone
 import httpx
 
+from app import net
+
 BUILTIN_TOOLS = {}
+HASH_ALGOS = ("md5", "sha1", "sha256", "sha512")
+_WIKI_LANG = re.compile(r"^[a-z]{2,3}(-[a-z]{2,8})?$")
 
 def builtin(slug, name, description, price, params):
     def deco(fn):
@@ -26,7 +30,7 @@ def t_time(params):
 @builtin("text.stats", "Text Stats", "Word/char/line counts, sha256, base64 and reading time for a text. Price: 2 credits.", 2,
           [{"name": "text", "type": "string", "required": True, "desc": "Input text"}])
 def t_text_stats(params):
-    text = params.get("text", "")
+    text = str(params.get("text", ""))
     words = len(re.findall(r"\S+", text))
     lines = len(text.splitlines())
     return True, {"chars": len(text), "words": words, "lines": lines,
@@ -39,8 +43,10 @@ def t_text_stats(params):
           [{"name": "text", "type": "string", "required": True, "desc": "Input text"},
            {"name": "algo", "type": "string", "required": False, "desc": "md5|sha1|sha256|sha512", "default": "sha256"}])
 def t_hash(params):
-    text = params.get("text", "")
-    algo = params.get("algo", "sha256").lower()
+    text = str(params.get("text", ""))
+    algo = str(params.get("algo") or "sha256").lower()
+    if algo not in HASH_ALGOS:
+        return _err("algo must be one of: " + ", ".join(HASH_ALGOS))
     h = hashlib.new(algo, text.encode()).hexdigest()
     return True, {"algo": algo, "hash": h}, None
 
@@ -48,25 +54,31 @@ def t_hash(params):
 @builtin("url.fetch", "URL Fetch", "Fetch any URL: status, title, meta description, word count and first 2000 chars. Price: 4 credits.", 4,
           [{"name": "url", "type": "string", "required": True, "desc": "Absolute http(s) URL"}])
 def t_url_fetch(params):
-    url = params.get("url", "")
+    url = str(params.get("url", "")).strip()
     if not url.startswith(("http://", "https://")):
         return _err("url must start with http:// or https://")
     try:
-        r = httpx.get(url, timeout=15, follow_redirects=True,
-                      headers={"User-Agent": "Mozilla/5.0 (compatible; TollbitBot/1.0)"})
+        r, raw, final_url = net.safe_request(
+            "GET", url, timeout=15, follow_redirects=True,
+            headers={"User-Agent": "Mozilla/5.0 (compatible; TollbitBot/1.0)"})
         ctype = r.headers.get("content-type", "")
         title, desc, body = "", "", ""
-        if "html" in ctype:
-            body = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", r.text, flags=re.S | re.I)
-            m = re.search(r"<title[^>]*>(.*?)</title>", body, flags=re.S | re.I)
-            title = html.unescape(m.group(1)).strip() if m else ""
-            m = re.search(r'<meta[^>]+name=["\']description["\'][^>]+content=["\'](.*?)["\']', body, flags=re.I)
-            desc = html.unescape(m.group(1)).strip() if m else ""
-            body = re.sub(r"<[^>]+>", " ", body)
+        if "html" in ctype or "text" in ctype:
+            text = raw.decode(r.encoding or "utf-8", errors="replace")
+            body = text
+            if "html" in ctype:
+                body = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", text, flags=re.S | re.I)
+                m = re.search(r"<title[^>]*>(.*?)</title>", body, flags=re.S | re.I)
+                title = html.unescape(m.group(1)).strip() if m else ""
+                m = re.search(r'<meta[^>]+name=["\']description["\'][^>]+content=["\'](.*?)["\']', body, flags=re.I)
+                desc = html.unescape(m.group(1)).strip() if m else ""
+                body = re.sub(r"<[^>]+>", " ", body)
             body = re.sub(r"\s+", " ", body).strip()
-        return True, {"status": r.status_code, "final_url": str(r.url), "content_type": ctype,
-                      "title": title, "description": desc, "bytes": len(r.content),
+        return True, {"status": r.status_code, "final_url": final_url, "content_type": ctype,
+                      "title": title, "description": desc, "bytes": len(raw),
                       "word_count": len(re.findall(r"\S+", body)), "excerpt": body[:2000]}, None
+    except net.BlockedURL as e:
+        return _err(str(e))
     except httpx.TimeoutException:
         return _err("timeout fetching url")
     except Exception as e:
@@ -77,10 +89,12 @@ def t_url_fetch(params):
           [{"name": "query", "type": "string", "required": True, "desc": "Search query"},
            {"name": "lang", "type": "string", "required": False, "desc": "Language code (pt, en...)", "default": "pt"}])
 def t_wiki(params):
-    q = params.get("query", "").strip()
-    lang = params.get("lang", "pt")
+    q = str(params.get("query", "")).strip()
+    lang = str(params.get("lang") or "pt").strip().lower()
     if not q:
         return _err("query is required")
+    if not _WIKI_LANG.match(lang):
+        return _err("invalid lang (use a Wikipedia language code such as pt, en, es)")
     try:
         s = httpx.get("https://" + lang + ".wikipedia.org/w/api.php",
                       params={"action": "query", "list": "search", "srsearch": q, "srlimit": 5, "format": "json"},
@@ -108,7 +122,7 @@ def t_wiki(params):
 def t_currency(params):
     try:
         amount = float(params.get("amount", 0))
-        frm = params.get("from", "").upper(); to = params.get("to", "").upper()
+        frm = str(params.get("from", "")).upper(); to = str(params.get("to", "")).upper()
         rates = httpx.get("https://open.er-api.com/v6/latest/USD", timeout=15).json()
         if rates.get("result") != "success":
             return _err("rates unavailable")
@@ -126,7 +140,7 @@ def t_currency(params):
           [{"name": "city", "type": "string", "required": True, "desc": "City name"},
            {"name": "units", "type": "string", "required": False, "desc": "metric|imperial", "default": "metric"}])
 def t_weather(params):
-    city = params.get("city", "").strip()
+    city = str(params.get("city", "")).strip()
     units = params.get("units", "metric")
     if not city:
         return _err("city is required")
@@ -150,12 +164,18 @@ def seed_builtins(conn):
         exists = conn.execute("SELECT id FROM tools WHERE slug = ?", (slug,)).fetchone()
         if not exists:
             conn.execute("INSERT INTO tools (slug, name, description, category, price_credits, kind, active, created_at) VALUES (?,?,?,?,?,?,?,?)",
-                         (slug, t["name"], t["description"], "builtin", t["price_credits"], "builtin", 1, __import__("time").strftime("%Y-%m-%dT%H:%M:%SZ", __import__("time").gmtime())))
+                         (slug, t["name"], t["description"], "builtin", t["price_credits"], "builtin", 1,
+                          time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())))
 
 def execute_tool(slug, params):
     t = BUILTIN_TOOLS.get(slug)
     if not t:
         return False, None, f"unknown builtin tool: {slug}"
-    t0 = time.time()
-    ok, result, error = t["fn"](params)
-    return ok, result, error
+    if params is None:
+        params = {}
+    if not isinstance(params, dict):
+        return _err("params must be a JSON object")
+    try:
+        return t["fn"](params)
+    except Exception as e:  # never let a tool bug turn into a 500 without refund
+        return _err(f"tool error: {type(e).__name__}")

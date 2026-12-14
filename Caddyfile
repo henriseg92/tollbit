@@ -1,9 +1,0 @@
-# Caddyfile - HTTPS automatico (Let's Encrypt)
-# Dominio: tollbit.online
-tollbit.online {
-    reverse_proxy 127.0.0.1:8000
-}
-
-www.tollbit.online {
-    reverse_proxy 127.0.0.1:8000
-}

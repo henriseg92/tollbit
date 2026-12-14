@@ -11,8 +11,8 @@ where the important pieces of the system live. Read it before making changes.
 Requirements: Python 3.12+ (works with 3.14).
 
 ```bash
-pip install -r requirements.txt
-python -m uvicorn app.main:app --port 8000
+pip install -r requirements-dev.txt
+TOLLBIT_DEMO_PAYMENTS=1 python -m uvicorn app.main:app --port 8000
 ```
 
 Open http://localhost:8000 — the landing page, `/docs` (human docs), and
@@ -20,7 +20,8 @@ Open http://localhost:8000 — the landing page, `/docs` (human docs), and
 automatically on first boot (see `app/schema.py`), seeded with built-in tools by
 `app/tools_builtin.py`.
 
-Tests: `pytest tests/` (see `tests/test_api.py`).
+Tests: `pytest tests/` (see `tests/test_api.py`; `tests/conftest.py` enables demo
+payments and disables rate limiting). CI runs them before every deploy.
 
 ## Stack
 
@@ -37,6 +38,8 @@ Tests: `pytest tests/` (see `tests/test_api.py`).
 | Config/packs   | `app/config.py` — credit value, fee %, top-up packs, Stripe mode |
 | Database       | `app/schema.py` (DDL), `app/db.py` (connection helpers) |
 | Billing/ledger | `app/billing.py` — charges, refunds, top-ups, signup bonus, referral earnings |
+| Outbound HTTP  | `app/net.py` — SSRF-safe requests (public hosts only, size cap) |
+| Rate limiting  | `app/ratelimit.py` — in-memory limits for login / sign-up |
 | Auth           | `app/security.py` — password hashing, API key generation (`tb_live_` prefix), referral codes. Bearer-key lookup and session cookie helpers live in `app/main.py` (`get_bearer_user`, `get_session_user`, `current_user`) |
 | MCP server     | `app/mcp.py` — JSON-RPC 2.0 handler for `POST /mcp` |
 | Built-in tools | `app/tools_builtin.py` — `time.now`, `text.stats`, `hash.text`, `url.fetch`, `wiki.search`, `currency.convert`, `weather.now` |
@@ -51,8 +54,15 @@ Tests: `pytest tests/` (see `tests/test_api.py`).
   call → refund automatically on failure. Insufficient balance returns HTTP 402
   with an x402-style payment payload.
 - **Tool kinds**: `builtin` (implemented in `app/tools_builtin.py`) and
-  `publisher` (user-published HTTP endpoints, proxied with SSRF protection —
-  private/loopback hosts are blocked in `run_publisher_call`).
+  `publisher` (user-published HTTP endpoints). Every outbound request made on a
+  user's behalf (publisher proxy, `url.fetch`) must go through
+  `app/net.py:safe_request`, which blocks non-public hosts on every redirect hop.
+- **Money rules**: charges are a single conditional UPDATE (no negative
+  balances); a failed call refunds the caller *and* claws back the publisher
+  and referral payouts (`billing.refund_call`). Only earned credits
+  (`EARNING_KINDS`) are withdrawable (`billing.withdrawable_credits`). Top-ups
+  are disabled unless a payment provider is configured or
+  `TOLLBIT_DEMO_PAYMENTS=1`.
 - **Fees**: publisher-tool calls pay a `PLATFORM_FEE_PCT` (20%) platform fee;
   referrers earn `REFERRAL_SHARE_PCT` (10%) of their referrals' spend.
 - **Auth**: API-first. `Authorization: Bearer tb_live_...` wins over session

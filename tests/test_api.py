@@ -7,7 +7,7 @@ os.environ["TOLLBIT_DB"] = os.path.join(tempfile.mkdtemp(), "test.db")
 import pytest
 from fastapi.testclient import TestClient
 from app.main import app
-from app.db import one
+from app.db import one, execute
 from app import db as _database, tools_builtin as _tb, schema as _schema
 
 # manual init (TestClient without context manager does not run lifespan)
@@ -140,8 +140,11 @@ def test_referrals_endpoint(setup):
     a = setup["a"]
     r = client.get("/api/v1/referrals", headers=auth(a["api_key"]))
     assert r.status_code == 200
-    emails = [x["email"] for x in r.json()["referrals"]]
-    assert "bob@agent.ai" in emails
+    refs = r.json()["referrals"]
+    emails = [x["email"] for x in refs]
+    # other users' emails are masked and their balances are never exposed
+    assert "bo***@agent.ai" in emails
+    assert all("balance_credits" not in x for x in refs)
 
 
 def test_publish_tool(setup):
@@ -234,3 +237,97 @@ def test_web_admin_forbidden(setup):
 def test_signup_page_with_ref():
     r = client.get("/signup?ref=ABC123")
     assert r.status_code == 200
+
+
+def test_call_without_body_does_not_500(setup):
+    a = setup["a"]
+    before = client.get("/api/v1/me", headers=auth(a["api_key"])).json()["balance_credits"]
+    r = client.post("/api/v1/tools/text.stats/call", headers=auth(a["api_key"]))
+    assert r.status_code in (200, 422), r.text
+    if r.status_code == 422:
+        after = client.get("/api/v1/me", headers=auth(a["api_key"])).json()["balance_credits"]
+        assert after == before
+
+
+def test_invalid_hash_algo_is_refunded(setup):
+    a = setup["a"]
+    before = client.get("/api/v1/me", headers=auth(a["api_key"])).json()["balance_credits"]
+    r = client.post("/api/v1/tools/hash.text/call", headers=auth(a["api_key"]),
+                    json={"params": {"text": "x", "algo": "nope"}})
+    assert r.status_code == 422
+    after = client.get("/api/v1/me", headers=auth(a["api_key"])).json()["balance_credits"]
+    assert after == before
+
+
+@pytest.mark.parametrize("url", ["http://127.0.0.1:8000/", "http://localhost/", "http://169.254.169.254/latest/meta-data/",
+                                 "http://10.0.0.5/", "file:///etc/passwd"])
+def test_url_fetch_blocks_internal_hosts(setup, url):
+    a = setup["a"]
+    r = client.post("/api/v1/tools/url.fetch/call", headers=auth(a["api_key"]), json={"params": {"url": url}})
+    assert r.status_code == 422
+    assert r.json()["cost_credits"] == 0
+
+
+def test_wiki_lang_cannot_change_host(setup):
+    a = setup["a"]
+    r = client.post("/api/v1/tools/wiki.search/call", headers=auth(a["api_key"]),
+                    json={"params": {"query": "x", "lang": "127.0.0.1:8000/?"}})
+    assert r.status_code == 422
+    assert "invalid lang" in r.json()["error"]
+
+
+def test_publish_rejects_private_endpoint(setup):
+    a = setup["a"]
+    r = client.post("/api/v1/tools", headers=auth(a["api_key"]), json={
+        "slug": "evil-internal", "name": "Evil", "price_credits": 3, "endpoint_url": "http://127.0.0.1:3000/"})
+    assert r.status_code == 400
+
+
+def test_publish_rejects_bad_slug(setup):
+    a = setup["a"]
+    for slug in ["", "a", "bad'slug", "x" * 80]:
+        r = client.post("/api/v1/tools", headers=auth(a["api_key"]), json={
+            "slug": slug, "name": "X", "price_credits": 3, "endpoint_url": "https://example.com/"})
+        assert r.status_code == 400, slug
+
+
+def test_failed_publisher_call_moves_no_money(setup):
+    from app import main as m
+    pub = register("pub-fail@bot.ai")
+    caller = register("caller-fail@bot.ai")
+    execute("INSERT INTO tools (slug, name, price_credits, kind, owner_id, endpoint_url, endpoint_method, active, created_at) "
+            "VALUES ('always-fails', 'Fails', 10, 'publisher', (SELECT id FROM users WHERE email='pub-fail@bot.ai'), "
+            "'https://example.invalid/', 'POST', 1, '2026-01-01T00:00:00Z')")
+    pub_before = client.get("/api/v1/me", headers=auth(pub["api_key"])).json()["balance_credits"]
+    caller_before = client.get("/api/v1/me", headers=auth(caller["api_key"])).json()["balance_credits"]
+    r = client.post("/api/v1/tools/always-fails/call", headers=auth(caller["api_key"]), json={"params": {}})
+    assert r.status_code == 422
+    assert client.get("/api/v1/me", headers=auth(pub["api_key"])).json()["balance_credits"] == pub_before
+    assert client.get("/api/v1/me", headers=auth(caller["api_key"])).json()["balance_credits"] == caller_before
+
+
+def test_topup_disabled_without_payment_provider(setup, monkeypatch):
+    from app import main as m
+    monkeypatch.setattr(m, "DEMO_PAYMENTS", False)
+    a = setup["a"]
+    r = client.post("/api/v1/billing/topup", headers=auth(a["api_key"]), json={"pack_index": 0})
+    assert r.status_code == 503
+
+
+def test_lang_redirect_stays_on_site():
+    r = client.get("/lang/pt", headers={"referer": "https://evil.example/phish"}, follow_redirects=False)
+    assert r.status_code == 303
+    assert r.headers["location"] == "/"
+
+
+def test_mcp_notification_and_parse_error(setup):
+    a = setup["a"]
+    r = client.post("/mcp", headers=auth(a["api_key"]), json={"jsonrpc": "2.0", "method": "notifications/initialized"})
+    assert r.status_code == 202
+    r = client.post("/mcp", headers={**auth(a["api_key"]), "Content-Type": "application/json"}, content=b"{not json")
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == -32700
+
+
+def test_healthz():
+    assert client.get("/healthz").json() == {"ok": True}
