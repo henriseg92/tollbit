@@ -101,3 +101,13 @@ PowerShell puro:
 - Sandbox da sessão IA: a unidade Z: NÃO existe na máquina do usuário.
   Os arquivos são entregues via tollbit.zip (download no chat).
 - O servidor local do usuário sobe por start.bat (venv próprio).
+
+## Atualizacao 2026-12-14 - deploy no Easypanel
+- Producao roda no Easypanel (projeto `sites`, servico `tollbit`), dominio tollbit.online.
+- Push na `main` -> GitHub Actions roda os testes -> chama o Deploy Webhook do Easypanel.
+- Banco SQLite no volume `tollbit-data` montado em `/app/data`.
+- Admin via `TOLLBIT_ADMIN_EMAILS` (Ambiente do servico).
+- Deploy antigo (deploy.sh + Caddy + compose em /opt/tollbit) desativado; o banco
+  antigo ficou guardado em /opt/tollbit/data na VPS.
+- Recargas ficam desligadas ate implementar o checkout Stripe.
+
