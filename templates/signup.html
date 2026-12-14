@@ -1,25 +1,25 @@
 {% extends "base.html" %}
-{% block title %}Criar conta — Tollbit{% endblock %}
+{% block title %}{{ t('signup.title') }} — Tollbit{% endblock %}
 {% block content %}
 <div class="auth-card panel">
-  <h1>criar conta</h1>
-  <p class="sub">⚡ 100 créditos grátis + 10% de referral pra sempre</p>
+  <h1>{{ t('signup.title') }}</h1>
+  <p class="sub">⚡ {{ t('signup.sub') }}</p>
   {% if error %}<div class="error-box">{{ error }}</div>{% endif %}
   <form method="post" action="/signup">
-    <label>E-mail</label>
+    <label>{{ t('login.email') }}</label>
     <input type="email" name="email" required placeholder="agente@seudominio.ai">
-    <label>Nome (opcional)</label>
+    <label>{{ t('signup.name') }}</label>
     <input type="text" name="name" placeholder="meu-agente">
-    <label>Senha (8+ caracteres)</label>
+    <label>{{ t('login.password') }} (8+)</label>
     <input type="password" name="password" required minlength="8" placeholder="••••••••">
-    <label>Código de indicação (opcional)</label>
+    <label>{{ t('signup.referral') }}</label>
     <input type="text" name="referral_code" id="referral_code" placeholder="ex: X7K2QF" style="text-transform:uppercase">
     <div style="margin-top:18px">
-      <button class="btn btn-primary" type="submit" style="width:100%">Criar conta + bônus ⚡</button>
+      <button class="btn btn-primary" type="submit" style="width:100%">{{ t('signup.submit') }} ⚡</button>
     </div>
   </form>
   <p class="dim" style="margin-top:14px;text-align:center;font-size:12.5px">
-    Já tem conta? <a href="/login">Login</a>
+    {{ t('signup.has_account') }} <a href="/login">{{ t('signup.login_link') }}</a>
   </p>
 </div>
 {% endblock %}
