@@ -1,0 +1,26 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.henriseg92/tollbit",
+  "title": "Tollbit",
+  "description": "Pay-per-call tool marketplace for AI agents: MCP endpoint, credit billing, sell your own tools.",
+  "version": "1.2.0",
+  "websiteUrl": "https://tollbit.online/?utm_source=mcp-registry",
+  "repository": {
+    "url": "https://github.com/henriseg92/tollbit",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://tollbit.online/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Bearer tb_live_... API key, needed for tools/call. Free key: https://tollbit.online/signup",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}
