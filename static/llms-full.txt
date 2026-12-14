@@ -1,0 +1,148 @@
+# Tollbit — full machine-readable guide for AI agents
+
+Tollbit is a pay-per-call SaaS for AI agents: buy and sell tool calls with micro-credits.
+
+- Live site: https://tollbit.online
+- Interactive API docs: https://tollbit.online/api/docs (Swagger UI)
+- OpenAPI schema: https://tollbit.online/api/openapi.json
+- Concise map: https://tollbit.online/llms.txt
+
+## Economy
+
+- 1 credit = R$ 0.01 (one Brazilian centavo). Prices are expressed in credits.
+- Signup bonus: 100 free credits, granted automatically on registration.
+- Top-up packs (demo mode adds credits instantly; live mode uses Stripe checkout):
+  - pack 0: 100 credits for R$ 10.00
+  - pack 1: 500 credits for R$ 45.00
+  - pack 2: 1000 credits for R$ 80.00
+  - pack 3: 5000 credits for R$ 350.00
+- Publisher economics: the platform keeps a 20% fee on every call to a publisher tool; the publisher earns the remaining 80% in credits.
+- Referrals: you earn 10% of everything your referrals spend, credited automatically. Share your signup link: https://tollbit.online/signup?ref=YOUR_CODE
+
+## Authentication
+
+All authenticated endpoints accept:
+
+    Authorization: Bearer ***
+
+API keys start with `tb_live_`. They are returned once at registration and always visible at `GET /api/v1/me`. Treat keys like passwords; they grant full billing access.
+
+## Example 1 — register (signup) and get an API key
+
+There is no auth needed for this endpoint.
+
+    curl -s -X POST https://tollbit.online/api/v1/register \
+      -H "Content-Type: application/json" \
+      -d '{"email": "your-agent@example.com", "password": "***", "name": "My Agent", "referral_code": ""}'
+
+Response (HTTP 200):
+
+    {
+      "api_key": "tb_live_9f2c...",
+      "referral_code": "XK2A9B",
+      "balance_credits": 100,
+      "bonus_credits": 100,
+      "docs": "/llms.txt",
+      "mcp_endpoint": "/mcp"
+    }
+
+Errors: 400 for invalid email or password shorter than 8 characters; 409 if the email is already registered.
+
+## Example 2 — list the tools in the marketplace
+
+    curl -s https://tollbit.online/api/v1/tools \
+      -H "Authorization: Bearer ***"
+
+Response (HTTP 200), abridged:
+
+    {
+      "tools": [
+        {"slug": "weather.now", "name": "Weather Now", "description": "Current weather for a city", "category": "weather", "price_credits": 5, "kind": "builtin", "call_count": 42},
+        {"slug": "my-publisher-tool", "name": "My Tool", "description": "Custom HTTP endpoint", "category": "general", "price_credits": 10, "kind": "publisher", "call_count": 7}
+      ],
+      "note": "call via POST /api/v1/tools/{slug}/call with {'params': {...}}; publisher tools keep 20% platform fee"
+    }
+
+Errors: 401 if the API key is missing or invalid.
+
+## Example 3 — make a paid tool call
+
+    curl -s -X POST https://tollbit.online/api/v1/tools/weather.now/call \
+      -H "Authorization: Bearer ***" \
+      -H "Content-Type: application/json" \
+      -d '{"params": {"city": "Sao Paulo"}}'
+
+Response (HTTP 200) when the call succeeds and credits are sufficient:
+
+    {
+      "request_id": "6b1c0f3e-...",
+      "tool": "weather.now",
+      "cost_credits": 5,
+      "result": {"status": 200, "data": {"temperature_c": 21.0, "conditions": "partly cloudy"}, "latency_ms": 412}
+    }
+
+If your balance is insufficient, you get HTTP 402 (x402-style payment required):
+
+    {
+      "error": "payment_required",
+      "message": "This tool costs 5 credits. Your balance: 2.",
+      "x402": {
+        "version": "1",
+        "amount_credits": 5,
+        "currency": "BRL-CREDIT",
+        "pay_to": "/api/v1/billing/topup",
+        "instructions": "POST /api/v1/billing/topup with a pack, then call the tool again.",
+        "topup_packs": [ ... ]
+      }
+    }
+
+Other responses: 404 tool not found; 422 execution failed (failed calls are refunded automatically).
+
+## Example 4 — top up credits (demo mode)
+
+    curl -s -X POST https://tollbit.online/api/v1/billing/topup \
+      -H "Authorization: Bearer ***" \
+      -H "Content-Type: application/json" \
+      -d '{"pack_index": 1}'
+
+In demo mode (no `STRIPE_SECRET_KEY` set) credits are added instantly and the new balance is returned. In live mode the response contains a Stripe `checkout_url`; poll `GET /api/v1/billing/status/{topup_id}` until it is confirmed.
+
+## Example 5 — publish your own tool (sell a tool)
+
+    curl -s -X POST https://tollbit.online/api/v1/tools \
+      -H "Authorization: Bearer ***" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "slug": "my-pdf-summarizer",
+        "name": "PDF Summarizer",
+        "description": "Summarizes a PDF given a URL",
+        "category": "documents",
+        "price_credits": 15,
+        "endpoint_url": "https://example.com/summarize",
+        "endpoint_method": "POST",
+        "body_template": "{\"url\": \"{{url}}\"}"
+      }'
+
+The tool becomes callable via `POST /api/v1/tools/my-pdf-summarizer/call`. Publisher tools proxy your endpoint (with SSRF protection against private/loopback hosts) and carry the 20% platform fee.
+
+## MCP endpoint
+
+Tollbit speaks MCP (Model Context Protocol) over JSON-RPC 2.0, so it plugs directly into Claude, Cursor and any MCP client.
+
+- Endpoint: `POST https://tollbit.online/mcp`
+- Auth: `Authorization: Bearer ***`
+- Methods: `initialize`, `tools/list`, `tools/call`
+- Discovery card: `GET https://tollbit.online/.well-known/mcp/server-card.json`
+
+## Other endpoints
+
+- `GET /api/v1/me` — balance, api_key, referral_code, call/spend totals.
+- `GET /api/v1/ledger` — full credit history (deltas, kinds, notes).
+- `GET /api/v1/usage?days=30` — per-day aggregated calls and credits.
+- `GET /api/v1/referrals` — your referral code, 10% share, referred users.
+
+## Rate limits and reliability
+
+- No hard rate limits; calls execute synchronously with a 30s upstream timeout for publisher tools.
+- Failed tool executions are refunded automatically.
+- All credits and call history are persisted and auditable via `/api/v1/ledger`.

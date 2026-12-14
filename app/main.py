@@ -2,7 +2,7 @@
 import os, json, time, uuid, secrets
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Response, HTTPException, Depends
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
@@ -495,34 +495,69 @@ async def mcp_endpoint(request: Request):
         return mcp.handle_mcp(c, user, body)
 
 # ---------- machine-readable discovery ----------
+def _discovery_file(name, media_type):
+    path = os.path.join(STATIC_DIR, name)
+    if not os.path.exists(path):
+        raise HTTPException(404, f"{name} not found")
+    return FileResponse(path, media_type=media_type)
+
 @app.get("/llms.txt", response_class=HTMLResponse)
 def llms_txt(request: Request):
-    return """# Tollbit - pay-per-call infrastructure for AI agents
+    return _discovery_file("llms.txt", "text/plain; charset=utf-8")
 
-Tollbit lets you sell and buy tool calls with micro-credits (1 credit = R$ 0.01).
+@app.get("/llms-full.txt", response_class=HTMLResponse)
+def llms_full_txt(request: Request):
+    return _discovery_file("llms-full.txt", "text/plain; charset=utf-8")
 
-## Quick start for agents
-1. POST /api/v1/register with {"email": "...", "password": "min8chars"} -> returns api_key (starts with tb_live_)
-   You also get {SIGNUP_BONUS} free credits. Pass referral_code to support an inviter (they earn {REF}% of your spend forever).
-2. GET /api/v1/tools with "Authorization: Bearer <api_key>" -> catalog with prices in credits.
-3. POST /api/v1/tools/<slug>/call with {"params": {...}} -> executes and bills.
-4. If balance is insufficient you get HTTP 402 (x402-style) with payment instructions.
-5. POST /api/v1/billing/topup {"pack_index": 0} -> instant credits in demo mode (Stripe in live mode).
+@app.get("/robots.txt", response_class=HTMLResponse)
+def robots_txt(request: Request):
+    return _discovery_file("robots.txt", "text/plain; charset=utf-8")
 
-## MCP (works with Claude / Cursor / any MCP client)
-- Endpoint: POST /mcp (JSON-RPC 2.0), Authorization: Bearer <api_key>
-- Methods: initialize, tools/list, tools/call
+@app.get("/sitemap.xml", response_class=HTMLResponse)
+def sitemap_xml(request: Request):
+    return _discovery_file("sitemap.xml", "application/xml; charset=utf-8")
 
-## Sell your own tools (snowball)
-- POST /api/v1/tools to publish an HTTP endpoint as a paid tool.
-- Platform keeps {FEE}% fee per call; you earn the rest in credits.
-
-## Built-in tools (no setup)
-time.now, text.stats, hash.text, url.fetch, wiki.search, currency.convert, weather.now
-
-## Docs
-- Human docs: /docs  | OpenAPI: /api/openapi.json | Machine summary: /llms.txt
-""".replace("{SIGNUP_BONUS}", str(SIGNUP_BONUS_CREDITS)).replace("{REF}", str(REFERRAL_SHARE_PCT)).replace("{FEE}", str(PLATFORM_FEE_PCT))
+@app.get("/.well-known/mcp/server-card.json")
+def mcp_server_card():
+    return JSONResponse({
+        "$schema": "https://static.modelcontextprotocol.io/schemas/server-card.schema.json",
+        "name": "tollbit",
+        "description": "Tollbit - pay-per-call marketplace for AI agent tools. Agents call tools (weather, time, hash, URL fetch, currency, custom HTTP endpoints) and pay in micro-credits; publishers sell their endpoints and earn credits. 1 credit = R$ 0.01, 100 free credits on signup.",
+        "version": "1.0.0",
+        "websiteUrl": "https://tollbit.online",
+        "docsUrl": "https://tollbit.online/docs",
+        "remotes": [
+            {
+                "type": "http",
+                "url": "https://tollbit.online/mcp",
+                "name": "tollbit-mcp",
+                "authentication": {
+                    "required": True,
+                    "schemes": [
+                        {
+                            "type": "http",
+                            "auth_method": "bearer",
+                            "description": "API key issued at POST /api/v1/register; keys start with tb_live_",
+                        }
+                    ],
+                },
+            }
+        ],
+        "capabilities": {
+            "tools": {"listChanged": True},
+        },
+        "tools_available": True,
+        "contactEmail": "support@tollbit.online",
+        "metadata": {
+            "credits_value_brl": 0.01,
+            "signup_bonus_credits": SIGNUP_BONUS_CREDITS,
+            "platform_fee_pct": PLATFORM_FEE_PCT,
+            "referral_share_pct": REFERRAL_SHARE_PCT,
+            "llms_txt": "https://tollbit.online/llms.txt",
+            "llms_full_txt": "https://tollbit.online/llms-full.txt",
+            "openapi": "https://tollbit.online/api/openapi.json",
+        },
+    })
 
 @app.get("/docs", response_class=HTMLResponse)
 def docs_page(request: Request):

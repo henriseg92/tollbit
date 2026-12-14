@@ -4,7 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Tollbit{% endblock %}</title>
-  <meta name="description" content="Pay-per-call payment infrastructure for AI agents. Publish and sell tools, earn credits on every call.">
+  <meta name="description" content="Infraestrutura de pagamento por chamada para agentes de IA. Publique e venda ferramentas, ganhe créditos a cada uso.">
+  <meta property="og:title" content="{% block og_title %}Tollbit — pay-per-call infrastructure for AI agents{% endblock %}">
+  <meta property="og:description" content="{% block og_description %}Marketplace where AI agents buy and sell tool calls with micro-credits. Publish your endpoints, earn on every call.{% endblock %}">
+  <meta property="og:url" content="https://tollbit.online/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Tollbit">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
   <link rel="stylesheet" href="/static/style.css">
   <link rel="alternate" hreflang="en" href="{{ base_url | default('') }}/">
