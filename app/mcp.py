@@ -43,7 +43,11 @@ def _tool_json_schema(params_spec):
                 name = item.get("name") or item.get("slug")
                 if not name:
                     continue
-                props[name] = {"type": "string", "description": item.get("description", name)}
+                prop = {"type": item.get("type") if item.get("type") in ("string", "number") else "string",
+                        "description": item.get("description") or item.get("desc") or name}
+                if "default" in item:
+                    prop["default"] = item["default"]
+                props[name] = prop
                 if item.get("required"):
                     required.append(name)
             else:
@@ -61,7 +65,7 @@ def handle_mcp(conn, user, body: Dict[str, Any]) -> Dict[str, Any]:
         return _rpc_result(req_id, {
             "protocolVersion": PROTOCOL_VERSION,
             "capabilities": {"tools": {"listChanged": False}},
-            "serverInfo": {"name": "tollbit", "version": "1.0.0"},
+            "serverInfo": {"name": "tollbit", "version": "1.1.0"},
         })
 
     if method == "tools/list":
@@ -71,7 +75,7 @@ def handle_mcp(conn, user, body: Dict[str, Any]) -> Dict[str, Any]:
         for slug, t in tools_builtin.BUILTIN_TOOLS.items():
             tools.append({
                 "name": slug,
-                "description": t["description"] + " (cost: %d credits)" % t["price_credits"],
+                "description": "%s Cost: %d credits (R$ %.2f) per call." % (t["description"], t["price_credits"], t["price_credits"] / 100),
                 "inputSchema": _tool_json_schema(t.get("params")),
                 "annotations": {"cost_credits": t["price_credits"]},
             })
@@ -81,8 +85,8 @@ def handle_mcp(conn, user, body: Dict[str, Any]) -> Dict[str, Any]:
         for r in rows:
             tools.append({
                 "name": r["slug"],
-                "description": (r["description"] or r["name"]) + " (cost: %d credits)" % r["price_credits"],
-                "inputSchema": {"type": "object", "properties": {}, "required": []},
+                "description": "%s Cost: %d credits (R$ %.2f) per call." % ((r["description"] or r["name"]).rstrip(), r["price_credits"], r["price_credits"] / 100),
+                "inputSchema": {"type": "object", "properties": {}, "required": [], "additionalProperties": True},
                 "annotations": {"cost_credits": r["price_credits"]},
             })
         return _rpc_result(req_id, {"tools": tools})
@@ -112,7 +116,7 @@ def handle_mcp(conn, user, body: Dict[str, Any]) -> Dict[str, Any]:
             return _rpc_error(req_id, -32004,
                               "Payment required: this tool costs %d credits" % price, {
                 "amount_credits": price,
-                "balance": user["balance_credits"],
+                "balance": payload.get("balance", 0),
                 "x402": {
                     "version": "1",
                     "payment_required": True,

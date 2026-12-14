@@ -1,46 +1,41 @@
-<!doctype html>
-<html lang="{{ locale | default('en') }}">
+<!DOCTYPE html>
+<html lang="{{ {'pt': 'pt-BR', 'es': 'es'}.get(locale, 'en') }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Tollbit{% endblock %}</title>
-  <meta name="description" content="Infraestrutura de pagamento por chamada para agentes de IA. Publique e venda ferramentas, ganhe créditos a cada uso.">
-  <meta property="og:title" content="{% block og_title %}Tollbit — pay-per-call infrastructure for AI agents{% endblock %}">
-  <meta property="og:description" content="{% block og_description %}Marketplace where AI agents buy and sell tool calls with micro-credits. Publish your endpoints, earn on every call.{% endblock %}">
-  <meta property="og:url" content="https://tollbit.online/">
+  <meta name="description" content="{% block description %}{{ t('footer.tagline') }} REST + MCP, HTTP 402 (x402), 1 credit = R$ 0.01.{% endblock %}">
+  <link rel="canonical" href="{{ site_url }}{{ request.url.path }}">
+  <meta property="og:title" content="{% block og_title %}Tollbit — {{ t('footer.tagline') }}{% endblock %}">
+  <meta property="og:description" content="{{ t('footer.tagline') }}">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="https://tollbit.online/static/brand/og.png">
+  <meta property="og:url" content="{{ site_url }}{{ request.url.path }}">
+  <meta property="og:image" content="{{ site_url }}/static/brand/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#050a1c">
-  <meta property="og:site_name" content="Tollbit">
+  {% block robots %}{% endblock %}
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="apple-touch-icon" href="/static/brand/logo-square.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="/static/style.css?v=4">
-  <link rel="alternate" hreflang="en" href="{{ base_url | default('') }}/">
-  <link rel="alternate" hreflang="pt" href="{{ base_url | default('') }}/?lang=pt">
-  <link rel="alternate" hreflang="es" href="{{ base_url | default('') }}/?lang=es">
-  <link rel="alternate" hreflang="x-default" href="{{ base_url | default('') }}/">
+  <link rel="preload" href="/static/fonts/outfit.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/style.css?v=5">
 </head>
 <body>
 <header class="topbar">
   <div class="topbar-inner">
-    <a class="logo" href="/" aria-label="Tollbit"><img src="/static/brand/mark.svg" alt=""><span class="word">tollbit</span></a>
+    <a class="logo" href="/" aria-label="Tollbit"><img src="/static/brand/mark.svg" alt="" width="30" height="30"><span class="word">tollbit</span></a>
     <nav class="nav">
       <a href="/marketplace">{{ t('nav.marketplace') }}</a>
       {% if user %}<a href="/dashboard">{{ t('nav.dashboard') }}</a>{% endif %}
-      {% if user %}<a href="/withdrawals">{{ t('nav.withdrawals', default='Saque') }}</a>{% endif %}
+      {% if user %}<a href="/withdrawals">{{ t('nav.withdrawals') }}</a>{% endif %}
       <a href="/docs">{{ t('nav.docs') }}</a>
-      {% if user and user.is_admin %}<a href="/admin">{{ t('nav.admin') }}</a>{% endif %}
+      {% if user and is_admin_user %}<a href="/admin">{{ t('nav.admin') }}</a>{% endif %}
     </nav>
     <div class="top-actions">
       {% if user %}
-        <a class="badge" href="/dashboard" title="{{ t('nav.credits') }}">{{ user.balance_credits }} {{ t('nav.credits') }}</a>
-        <a class="btn btn-ghost" href="/logout">{{ t('nav.logout') }}</a>
+        <a class="badge" href="/dashboard" title="{{ t('dash.balance') }}">{{ user.balance_credits | num }} {{ t('nav.credits') }}</a>
+        <form class="inline-form" method="post" action="/logout"><button class="btn btn-ghost" type="submit">{{ t('nav.logout') }}</button></form>
       {% else %}
         <a class="btn btn-ghost" href="/login">{{ t('nav.login') }}</a>
         <a class="btn btn-primary" href="/signup">{{ t('nav.signup') }}</a>
@@ -54,15 +49,17 @@
 <footer class="footer">
   <div class="footer-inner">
     <div>
-      <a class="logo" href="/" aria-label="Tollbit"><img src="/static/brand/mark.svg" alt=""><span class="word">tollbit</span></a>
+      <a class="logo" href="/" aria-label="Tollbit"><img src="/static/brand/mark.svg" alt="" width="22" height="22"><span class="word">tollbit</span></a>
       <p class="dim" style="margin-top:6px;font-size:13px">{{ t('footer.tagline') }}</p>
     </div>
     <nav class="footer-links">
       <a href="/marketplace">{{ t('nav.marketplace') }}</a>
       <a href="/docs">{{ t('nav.docs') }}</a>
-      <a href="/llms.txt">llms.txt</a>
       <a href="/api/docs">API</a>
-      <a href="/privacy">Privacy</a>
+      <a href="/llms.txt">llms.txt</a>
+      <a href="/terms">{{ t('footer.terms') }}</a>
+      <a href="/privacy">{{ t('footer.privacy') }}</a>
+      <a href="mailto:{{ contact_email }}">{{ t('footer.contact') }}</a>
     </nav>
     <div class="prefs">
       <span class="lang-switch" title="{{ t('nav.lang_label') }}">
@@ -74,7 +71,8 @@
     </div>
   </div>
 </footer>
-<script src="/static/app.js"></script>
+<script>window.TB_I18N = {copied: {{ t('dash.copied') | tojson }}, copy: {{ t('dash.copy') | tojson }}};</script>
+<script src="/static/app.js?v=5"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

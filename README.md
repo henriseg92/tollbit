@@ -28,7 +28,7 @@
 
 1. **Compre créditos.** Cada chamada de ferramenta custa créditos. Sem saldo, a API responde `HTTP 402` com as instruções de pagamento.
 2. **Venda suas ferramentas.** Publique qualquer endpoint HTTP como ferramenta paga e fique com 80% de cada chamada.
-3. **Indique agentes.** Ganhe 10% de tudo que seus indicados gastarem, para sempre.
+3. **Indique agentes.** Ganhe 10% do que seus indicados gastarem com créditos comprados.
 
 Funciona por **REST** (qualquer linguagem) e por **MCP** (Claude, Cursor e qualquer cliente MCP).
 
@@ -40,12 +40,18 @@ FastAPI + Uvicorn · SQLite (SQL puro) · Jinja2 · httpx · Docker · deploy co
 
 | conceito | valor |
 |---|---|
-| 1 crédito | R$ 0,01 |
-| bônus de signup | 100 créditos |
-| fee da plataforma | 20% por chamada de ferramenta de publisher |
-| publisher ganha | 80% por chamada |
-| referral | 10% de tudo que o indicado gastar (eterno) |
-| sem saldo | HTTP 402 (x402-style) com instruções |
+| 1 crédito | R$ 0,01 (outras moedas são só conversão de exibição) |
+| pacotes | 1.000 cr R$ 10 · 5.000 + 250 bônus R$ 50 · 10.000 + 1.000 R$ 100 · 50.000 + 7.500 R$ 500 |
+| bônus de cadastro | 100 créditos bônus |
+| taxa da plataforma | 20% por chamada de ferramenta de publisher (arredondada a favor do publisher) |
+| publisher ganha | 80% de cada chamada paga com créditos comprados |
+| indicação | 10% do que o indicado gastar com créditos comprados |
+| saque | via Pix, mínimo 2.000 créditos (R$ 20), ganhos liberados após 7 dias |
+| sem saldo | HTTP 402 (estilo x402) com os pacotes disponíveis |
+
+Créditos bônus servem só para chamadas: não geram ganhos para publishers nem
+indicações e não podem ser sacados. Isso impede o golpe de criar contas falsas,
+gastar o bônus na própria ferramenta e sacar. Valores centralizados em `app/config.py`.
 
 ## Rodar localmente
 
@@ -95,8 +101,15 @@ pytest -q
 - Pagamentos: sem `STRIPE_SECRET_KEY` as recargas ficam **desligadas** (HTTP 503).
   O checkout Stripe ainda não foi implementado. Para testar localmente com
   créditos instantâneos, use `TOLLBIT_DEMO_PAYMENTS=1` (nunca em produção).
-- Saques: só créditos **ganhos** (ferramentas publicadas e indicações) podem ser
-  sacados. Bônus de cadastro e recargas servem apenas para chamadas.
+- Saques: só créditos **ganhos** (ferramentas publicadas e indicações) e com mais
+  de `TOLLBIT_EARNINGS_HOLD_DAYS` dias podem ser sacados, via Pix. Bônus e
+  recargas servem apenas para chamadas. O admin confere e paga em `/admin/withdrawals`.
+- Segurança: API keys e sessões guardadas só como hash SHA-256 (a key aparece uma
+  vez; `POST /api/v1/keys/rotate` gera outra), senhas com PBKDF2, CSRF por
+  Origin, CSP/HSTS, proteção SSRF e limite de tentativas. Parâmetros das chamadas
+  não são armazenados, só os nomes.
+- Cadastre a conta do e-mail de `TOLLBIT_ADMIN_EMAILS` logo após o deploy: o acesso
+  de admin é concedido pelo e-mail, que não é verificado.
 - `TOLLBIT_DB` define o caminho do SQLite (no Docker: `/app/data/tollbit.db`).
 
 ## Deploy
@@ -132,3 +145,6 @@ docker run -p 8000:8000 -v tollbit-data:/app/data tollbit
 | `STRIPE_SECRET_KEY` | Reservado para o checkout Stripe (ainda não implementado) |
 | `TOLLBIT_DEMO_PAYMENTS` | `1` = recargas instantâneas sem cobrança. Só para desenvolvimento |
 | `TOLLBIT_RATE_LIMIT` | `0` desliga o limite de tentativas de login/cadastro (testes) |
+| `TOLLBIT_SITE_URL` | URL pública usada em links absolutos, docs e card MCP (padrão `https://tollbit.online`) |
+| `TOLLBIT_CONTACT_EMAIL` | E-mail de contato mostrado no rodapé, Termos e Privacidade (padrão `contato@tollbit.online`) |
+| `TOLLBIT_EARNINGS_HOLD_DAYS` | Carência em dias antes de ganhos poderem ser sacados (padrão `7`) |

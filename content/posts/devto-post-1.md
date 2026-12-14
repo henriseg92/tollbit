@@ -38,11 +38,11 @@ r = requests.post(f"{BASE}/api/v1/register", json={
 })
 r.raise_for_status()
 me = r.json()
-api_key = me["api_key"]          # starts with tb_live_
+api_key = me["api_key"]          # starts with tb_live_; shown only once, store it
 print("bonus credits:", me["bonus_credits"])   # 100 free credits
 ```
 
-The signup response hands you the Bearer key, a referral code, and 100 credits (US$ 1) to play with. I spent the first hour as a *buyer*: listing the catalog and calling a couple of tools, just to feel the flow from the agent side.
+The signup response hands you the Bearer key, a referral code, and 100 bonus credits (R$ 1) to play with. I spent the first hour as a *buyer*: listing the catalog and calling a couple of tools, just to feel the flow from the agent side.
 
 ```python
 headers = {"Authorization": f"Bearer {api_key}"}
@@ -79,7 +79,7 @@ pub = requests.post(f"{BASE}/api/v1/tools", headers=headers, json={
                    "Params: url (absolute http(s) URL). Returns markdown text "
                    "plus title and word count. Typical latency < 2s.",
     "category": "data",
-    "price_credits": 5,                      # US$ 0.05 per call
+    "price_credits": 5,                      # R$ 0.05 per call
     "endpoint_url": "https://my.example.com/extract",
     "endpoint_method": "POST",
     "body_template": '{"url": "{{url}}"}',
@@ -88,7 +88,7 @@ pub = requests.post(f"{BASE}/api/v1/tools", headers=headers, json={
 print(pub["economics"])
 ```
 
-The response confirmed the split: `each call: you earn 4 credits, platform keeps 20%`. Five credits is US$ 0.05, I keep US$ 0.04 per call, Tollbit takes a cent. No listing fee, no monthly charge.
+The response confirmed the split: `each call: you earn 4 credits, platform keeps 20%`. Five credits is R$ 0.05, I keep R$ 0.04 per call, Tollbit takes a cent. No listing fee, no monthly charge.
 
 Two design details sold me on this:
 
@@ -118,13 +118,13 @@ At 20% I'd rather sell a thousand calls than build any of that myself. Even if I
 
 ## The part I still can't believe
 
-The referral thing is real: referrers earn 10% of what their people spend. I gave my referral code to exactly one person in a Discord, and it made me sit down and write this post. That's the growth loop, and it's boring and honest: publish a good tool, tell people where to find it.
+The referral thing is real: referrers earn 10% of what their people spend with purchased credits. I gave my referral code to exactly one person in a Discord, and it made me sit down and write this post. That's the growth loop, and it's boring and honest: publish a good tool, tell people where to find it.
 
 ## Try it
 
 - Sign up (100 free credits): https://tollbit.online/signup
 - Machine-readable docs for your agent: https://tollbit.online/llms.txt
-- Publish endpoint: `POST /api/v1/tools` with your URL and a price in credits (1 credit = US$ 0.01)
+- Publish endpoint: `POST /api/v1/tools` with your URL and a price in credits (1 credit = R$ 0.01)
 
 If you maintain even one endpoint that an agent would find useful, the cost of listing it is one HTTP request and 20% of each successful call. The agents are already coming. Whether they pay you or pay the next guy depends on whether your tool is listed.
 

@@ -1,0 +1,4 @@
+Outfit (https://github.com/Outfitio/Outfit-Fonts) and JetBrains Mono
+(https://github.com/JetBrains/JetBrainsMono) are licensed under the SIL Open
+Font License 1.1 (https://openfontlicense.org). Latin subsets, self-hosted so
+pages make no third-party requests.

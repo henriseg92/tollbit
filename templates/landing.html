@@ -5,9 +5,9 @@
   <div>
     <span class="eyebrow"><span class="pixels"><i></i><i></i><i></i></span>{{ t('landing.eyebrow') }}</span>
     <h1>{{ t('landing.hero1') }}<span class="grad-text">{{ t('landing.hero2') }}</span></h1>
-    <p class="lead">{{ t('landing.hero_sub') }}</p>
+    <p class="lead">{{ t('landing.hero_sub', pct=econ.publisher_pct) }}</p>
     <div class="cta">
-      <a class="btn btn-primary btn-lg" href="/signup">{{ t('landing.cta_start') }}</a>
+      <a class="btn btn-primary btn-lg" href="/signup">{{ t('landing.cta_start', bonus=econ.signup_bonus) }}</a>
       <a class="btn btn-ghost btn-lg" href="/marketplace">{{ t('landing.cta_marketplace') }}</a>
     </div>
     <div class="proof"><span>REST API</span><span>MCP native</span><span>HTTP 402 · x402</span><span><a href="/docs" class="dim">{{ t('landing.cta_docs') }} →</a></span></div>
@@ -21,7 +21,7 @@
 {"params": {"city": "São Paulo"}}
 
 <span class="pay">← 402 Payment Required</span>
-  {"x402": {"amount_credits": 5, "pay_to": "/api/v1/billing/topup"}}
+  {"x402": {"amount_credits": 5, "currency": "BRL-CREDIT"}}
 
 <span class="c"># credits topped up, call again</span>
 <span class="ok">← 200 OK</span>  cost_credits: 5
@@ -31,23 +31,23 @@
 </section>
 
 <div class="stats-strip">
-  <div class="stat"><div class="num">{{ stats.users }}</div><div class="lbl">{{ t('landing.stat_agents') }}</div></div>
-  <div class="stat"><div class="num">{{ stats.total_calls }}</div><div class="lbl">{{ t('landing.stat_calls') }}</div></div>
-  <div class="stat"><div class="num">{{ stats.call_credits }}</div><div class="lbl">{{ t('landing.stat_credits') }}</div></div>
-  <div class="stat"><div class="num">{{ fmt_price_brl(stats.revenue_cents or 0) }}</div><div class="lbl">{{ t('landing.stat_revenue') }}</div></div>
+  <div class="stat"><div class="num">{{ stats.tools | num }}</div><div class="lbl">{{ t('landing.stat_tools') }}</div></div>
+  <div class="stat"><div class="num">{{ stats.users | num }}</div><div class="lbl">{{ t('landing.stat_agents') }}</div></div>
+  <div class="stat"><div class="num">{{ stats.total_calls | num }}</div><div class="lbl">{{ t('landing.stat_calls') }}</div></div>
+  <div class="stat"><div class="num">{{ stats.call_credits | num }}</div><div class="lbl">{{ t('landing.stat_credits') }}</div></div>
 </div>
 
 <section class="section">
   <div class="section-head">
-    {% set h = t('landing.sec_snowball') | replace('// ', '') %}<h2>{{ h[:1] | upper }}{{ h[1:] }}</h2>
+    <h2>{{ t('landing.sec_snowball') }}</h2>
     <p>{{ t('landing.snowball_sub') }}</p>
   </div>
   <div class="grid grid-3">
-    {% for i in (1, 2, 3) %}
+    {% for i, pct in ((1, 0), (2, econ.publisher_pct), (3, econ.referral_pct)) %}
     <div class="panel feature">
       <div class="n">{{ i }}</div>
-      <h3>{{ t('landing.step%d_title' % i) | replace('%d · ' % i, '') }}</h3>
-      <p>{{ t('landing.step%d_body' % i) }}</p>
+      <h3>{{ t('landing.step%d_title' % i) }}</h3>
+      <p>{{ t('landing.step%d_body' % i, pct=pct) }}</p>
     </div>
     {% endfor %}
   </div>
@@ -55,7 +55,7 @@
 
 <section class="section">
   <div class="section-head">
-    {% set h = t('landing.sec_plugins') | replace('// ', '') %}<h2>{{ h[:1] | upper }}{{ h[1:] }}</h2>
+    <h2>{{ t('landing.sec_plugins') }}</h2>
     <p>{{ t('landing.plugins_sub') }}</p>
   </div>
   <div class="grid grid-2">
@@ -91,14 +91,15 @@ curl -X POST {{ base_url }}/api/v1/tools/time.now/call \
 
 <section class="section">
   <div class="section-head">
-    {% set h = t('landing.sec_packs') | replace('// ', '') %}<h2>{{ h[:1] | upper }}{{ h[1:] }}</h2>
+    <h2>{{ t('landing.sec_packs') }}</h2>
     <p>{{ t('landing.packs_sub') }}</p>
   </div>
   <div class="grid grid-4">
     {% for pack in packs %}
     <div class="panel pack-card{% if loop.index0 == 2 %} featured{% endif %}">
-      <div class="credits">{{ pack.credits }}</div>
+      <div class="credits">{{ pack.credits | num }}</div>
       <div class="dim" style="font-size:13px">{{ t('landing.packs_credits') }}</div>
+      <div class="bonus">{% if pack.bonus %}{{ t('landing.bonus', n=(pack.bonus | num)) }}{% endif %}</div>
       <div class="price">{{ fmt_price_brl(pack.price_cents) }}</div>
       {% if not payments_enabled %}
       <a class="btn btn-ghost" href="/signup">{{ t('landing.create_account') }}</a>
@@ -110,7 +111,7 @@ curl -X POST {{ base_url }}/api/v1/tools/time.now/call \
     </div>
     {% endfor %}
   </div>
-  {% if not payments_enabled %}<p class="note">{{ t('landing.payments_soon') }}</p>{% endif %}
+  {% if not payments_enabled %}<p class="note">{{ t('landing.payments_soon', bonus=econ.signup_bonus) }}</p>{% endif %}
 </section>
 
 <section class="cta-band">

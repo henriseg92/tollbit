@@ -111,3 +111,16 @@ PowerShell puro:
   antigo ficou guardado em /opt/tollbit/data na VPS.
 - Recargas ficam desligadas ate implementar o checkout Stripe.
 
+
+## 2026-12-14 — Revisão geral (branch fix/revisao-geral)
+- Economia única em app/config.py: 1 cr = R$ 0,01; pacotes a preço de face
+  (1.000/R$10, 5.000+250/R$50, 10.000+1.000/R$100, 50.000+7.500/R$500).
+- Anti-fraude: créditos bônus (users.bonus_credits) não geram ganhos nem saque;
+  ganhos só sacáveis após 7 dias (TOLLBIT_EARNINGS_HOLD_DAYS); saque só via Pix com
+  chave validada.
+- Segurança: API keys e sessões só como hash (migração v2 invalida sessões),
+  rotação de key, CSRF por Origin, CSP/HSTS, fontes locais, params das chamadas
+  não armazenados, redirect pós-login seguro, páginas de erro.
+- Novas páginas: /terms, /privacy reescrita (LGPD), erro 404/403.
+- Docs, llms.txt, README e textos de divulgação alinhados aos números novos.
+- Testes: 68 passando (tests/test_security.py novo).

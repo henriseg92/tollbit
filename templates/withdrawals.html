@@ -1,79 +1,69 @@
 {% extends "base.html" %}
-{% block title %}Saque — Tollbit{% endblock %}
+{% block title %}{{ t('wd.title') }} — Tollbit{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block content %}
-<h1 class="page-title">Saque <span class="dim page-sub">transformar créditos em dinheiro</span></h1>
+<h1 class="page-title">{{ t('wd.title') }} <span class="dim page-sub">{{ t('wd.sub') }}</span></h1>
 
 <div class="stats-strip">
-  <div class="stat"><div class="num">{{ user.balance_credits }}</div><div class="lbl">saldo (créditos)</div></div>
-  <div class="stat"><div class="num">R$ {{ "%.2f"|format(user.balance_credits / 100.0) }}</div><div class="lbl">saldo (BRL)</div></div>
-  <div class="stat"><div class="num">{{ withdrawable }}</div><div class="lbl">disponível p/ saque (cr)</div></div>
-  <div class="stat"><div class="num">{{ min_credits }}</div><div class="lbl">saque mínimo (cr)</div></div>
+  <div class="stat"><div class="num">{{ user.balance_credits | num }}</div><div class="lbl">{{ t('wd.balance') }}</div><div class="sub">{{ fmt_brl(user.balance_credits) }}</div></div>
+  <div class="stat"><div class="num">{{ withdrawable | num }}</div><div class="lbl">{{ t('wd.withdrawable') }}</div><div class="sub">{{ fmt_brl(withdrawable) }}</div></div>
+  <div class="stat"><div class="num">{{ on_hold | num }}</div><div class="lbl">{{ t('wd.on_hold', days=econ.hold_days) }}</div><div class="sub">{{ fmt_brl(on_hold) }}</div></div>
+  <div class="stat"><div class="num">{{ min_credits | num }}</div><div class="lbl">{{ t('wd.minimum') }}</div><div class="sub">{{ fmt_brl(min_credits) }}</div></div>
 </div>
 
-<div class="panel" style="max-width:560px">
-  <h2 class="section-title" style="margin-top:0">solicitar saque</h2>
-  <p class="dim" style="font-size:13px">1 crédito = R$ 0,01. Mínimo {{ min_credits }} créditos (R$ {{ "%.2f"|format(min_credits / 100.0) }}).
-  Só créditos ganhos com suas ferramentas e indicações podem ser sacados; bônus e recargas servem apenas para chamadas.
-  Pix é processado manualmente pela plataforma em até 48h.</p>
-  <form id="wform" style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
-    <input name="credits" type="number" min="{{ min_credits }}" step="100" placeholder="quantidade de créditos" required style="padding:8px">
-    <select name="method" id="wmethod" style="padding:8px">
-      <option value="pix">Pix (chave)</option>
-      <option value="stripe">Stripe (conta)</option>
-    </select>
-    <input name="pix_key" id="wkey" placeholder="sua chave Pix (CPF, e-mail, telefone ou aleatória)" required>
-    <input name="stripe_account" id="wstripe" placeholder="acct_... (conta Stripe Connect)" style="display:none;padding:8px">
-    <button class="btn btn-primary" type="submit">Solicitar saque</button>
-  </form>
-  <div id="wmsg" style="margin-top:10px;font-size:13px"></div>
-</div>
+<div class="grid grid-2">
+  <div class="panel">
+    <h3>{{ t('wd.request') }}</h3>
+    <p class="dim" style="font-size:14px">{{ t('wd.rules', min=(min_credits | num), min_brl=fmt_brl(min_credits), days=econ.hold_days) }}</p>
+    <form id="wform">
+      <label for="wcredits">{{ t('wd.amount') }}</label>
+      <input id="wcredits" name="credits" type="number" min="{{ min_credits }}" max="{{ withdrawable }}" step="1" required
+             placeholder="{{ min_credits }}" {% if withdrawable < min_credits %}disabled{% endif %}>
+      <label for="wkey">{{ t('wd.pix_key') }}</label>
+      <input id="wkey" name="pix_key" maxlength="77" autocomplete="off" required placeholder="{{ t('wd.pix_placeholder') }}"
+             {% if withdrawable < min_credits %}disabled{% endif %}>
+      <button class="btn btn-primary" type="submit" style="margin-top:18px;width:100%" {% if withdrawable < min_credits %}disabled{% endif %}>{{ t('wd.submit') }}</button>
+    </form>
+    <div id="wmsg" style="margin-top:12px;font-size:14px"></div>
+  </div>
 
-<h2 class="section-title">histórico</h2>
-<div class="panel">
-<table>
-  <tr><th>#</th><th>créditos</th><th>valor</th><th>método</th><th>status</th><th>data</th></tr>
-  {% for w in withdrawals %}
-  <tr>
-    <td class="dim">{{ w.id }}</td>
-    <td>{{ w.credits }}</td>
-    <td class="price-tag">R$ {{ "%.2f"|format(w.credits / 100.0) }}</td>
-    <td><span class="tag {{ w.method }}">{{ w.method }}</span></td>
-    <td><span class="tag {{ w.status }}">{{ w.status }}</span></td>
-    <td class="dim">{{ w.created_at[:10] }}</td>
-  </tr>
-  {% else %}
-  <tr><td colspan="6" class="dim">nenhum saque ainda</td></tr>
-  {% endfor %}
-</table>
+  <div class="panel">
+    <h3>{{ t('wd.history') }}</h3>
+    <div class="table-wrap"><table>
+      <tr><th>#</th><th>{{ t('wd.value') }}</th><th>{{ t('wd.method') }}</th><th>{{ t('wd.status') }}</th><th>{{ t('wd.date') }}</th></tr>
+      {% for w in withdrawals %}
+      <tr>
+        <td class="dim">{{ w.id }}</td>
+        <td class="price-tag">{{ fmt_brl(w.credits) }}</td>
+        <td>Pix</td>
+        <td><span class="tag {{ w.status }}">{{ t('status.' ~ w.status) }}</span></td>
+        <td class="dim">{{ w.created_at[:10] }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="dim">{{ t('wd.empty') }}</td></tr>
+      {% endfor %}
+    </table></div>
+  </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-const form = document.getElementById('wform');
-const method = document.getElementById('wmethod');
-const key = document.getElementById('wkey');
-const stripe = document.getElementById('wstripe');
-method.addEventListener('change', () => {
-  const isPix = method.value === 'pix';
-  key.style.display = isPix ? '' : 'none';
-  stripe.style.display = isPix ? 'none' : '';
-  key.required = isPix; stripe.required = !isPix;
-});
-form.addEventListener('submit', async (e) => {
+document.getElementById('wform').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const fd = new FormData(form);
-  const body = { credits: parseInt(fd.get('credits')), method: fd.get('method') };
-  if (body.method === 'pix') body.pix_key = fd.get('pix_key');
-  else body.stripe_account = fd.get('stripe_account');
+  const fd = new FormData(e.target);
   const msg = document.getElementById('wmsg');
-  msg.textContent = 'enviando...';
-  const r = await fetch('/api/v1/withdrawals', {
-    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
-  });
-  const data = await r.json();
-  msg.textContent = r.ok ? '✅ saque #' + data.withdrawal_id + ' solicitado! ' + data.note : '❌ ' + (data.detail || 'erro');
-  if (r.ok) setTimeout(() => location.reload(), 1500);
+  msg.className = ''; msg.textContent = {{ t('wd.sending') | tojson }};
+  const res = await tbPost('/api/v1/withdrawals', {credits: parseInt(fd.get('credits'), 10), method: 'pix', pix_key: fd.get('pix_key')});
+  const data = await res.json().catch(() => ({}));
+  if (res.ok) {
+    msg.className = 'notice ok';
+    msg.textContent = {{ t('wd.ok') | tojson }}.replace('{id}', data.withdrawal_id) + ' ' + (data.note || '');
+    setTimeout(() => location.reload(), 2000);
+  } else {
+    msg.className = 'error-box';
+    msg.textContent = data.detail || ('HTTP ' + res.status);
+  }
 });
 </script>
 {% endblock %}

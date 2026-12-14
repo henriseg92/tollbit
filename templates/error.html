@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} — Tollbit{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<div class="error-page">
+  <div class="code">{{ code }}</div>
+  <h1 style="margin-top:14px">{{ t('error.%d_title' % code) }}</h1>
+  <p>{{ t('error.%d_body' % code) }}</p>
+  <a class="btn btn-primary" href="/">{{ t('error.home') }}</a>
+</div>
+{% endblock %}

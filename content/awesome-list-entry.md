@@ -7,7 +7,7 @@
 ## The line (paste into the Aggregators section, alphabetical order)
 
 ```markdown
-- [Tollbit](https://tollbit.online) ☁️ - Pay-per-call marketplace for AI agent tools: one hosted MCP server exposing a catalog of paid tools (credits, 1 credit = US$ 0.01) with x402-style HTTP 402 billing responses; publish your own HTTP endpoint as a sellable tool via POST /api/v1/tools and keep 80% of each successful call. REST API + llms.txt docs.
+- [Tollbit](https://tollbit.online) ☁️ - Pay-per-call marketplace for AI agent tools: one hosted MCP server exposing a catalog of paid tools (credits, 1 credit = R$ 0.01) with x402-style HTTP 402 billing responses; publish your own HTTP endpoint as a sellable tool via POST /api/v1/tools and keep 80% of each successful call. REST API + llms.txt docs.
 ```
 
 ## Justification (for the PR description)

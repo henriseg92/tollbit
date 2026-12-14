@@ -1,30 +1,40 @@
 {% extends "base.html" %}
 {% block title %}{{ tool.name }} — Tollbit{% endblock %}
+{% block description %}{{ (tool.description or tool.name)[:150] }}{% endblock %}
 {% block content %}
 <h1 class="page-title">{{ tool.name }}</h1>
-<p class="dim" style="margin-bottom:6px">
+<p class="dim" style="margin-bottom:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
   <code class="inline">{{ tool.slug }}</code>
-  <span class="tag {{ tool.kind }}">{{ tool.kind }}</span>
-  <span class="price-tag">· {{ tool.price_credits }} créditos / chamada</span>
-  <span class="dim">· {{ tool.call_count }} chamadas</span>
+  <span class="tag {{ tool.kind }}">{{ t('marketplace.' ~ tool.kind) }}</span>
+  <span class="price-tag">{{ tool.price_credits | num }} cr ({{ fmt_price(tool.price_credits) }}) {{ t('tool.per_call') }}</span>
+  <span>· {{ tool.call_count | num }} {{ t('tool.calls') }}</span>
 </p>
-<p style="margin-bottom:20px">{{ tool.description }}</p>
+<p style="margin-bottom:20px;max-width:760px">{{ tool.description }}</p>
+
+{% if params %}
+<div class="panel">
+  <h3>{{ t('tool.inputs') }}</h3>
+  <ul class="param-list">
+    {% for p in params %}<li><code>{{ p.name }}</code> <span class="dim">({{ p.type }}, {{ t('tool.required') if p.required else t('tool.optional') }})</span> — {{ p.desc }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
 
 <div class="panel">
-  <h3>playground</h3>
+  <h3>{{ t('tool.playground') }}</h3>
   {% if user %}
-  <label>parâmetros (JSON)</label>
-  <textarea id="out-{{ tool.slug }}-params" rows="4" placeholder="{}  ex: {\"query\": \"python\"}">{{ '{}' }}</textarea>
-  <div style="margin-top:10px">
-    <button class="btn btn-primary" onclick="runTool('{{ tool.slug }}', 'out-{{ tool.slug }}')">Executar (cobra {{ tool.price_credits }} cr)</button>
+  <label for="out-params">{{ t('tool.params') }}</label>
+  <textarea id="out-params" rows="4" spellcheck="false">{{ example_params }}</textarea>
+  <div style="margin-top:12px">
+    <button class="btn btn-primary" data-slug="{{ tool.slug }}" onclick="runTool(this.dataset.slug, 'out')">{{ t('tool.run', price=(tool.price_credits | string) + ' cr') }}</button>
   </div>
-  <div id="out-{{ tool.slug }}" class="output" style="display:none"></div>
+  <div id="out" class="output" style="display:none"></div>
   {% else %}
-  <p class="dim" style="font-size:13px">faça <a href="/login">login</a> ou use a API key para chamar esta ferramenta:</p>
-<pre class="code">curl -X POST {{ base_url }}/api/v1/tools/{{ tool.slug }}/call \
-  -H "Authorization: Bearer tb_live_..." \
-  -H "Content-Type: application/json" \
-  -d '{"params":{}}'</pre>
+  <p class="dim" style="font-size:14px">{{ t('tool.login_to_run') | safe }}</p>
   {% endif %}
+<pre class="code">curl -X POST {{ base_url }}/api/v1/tools/{{ tool.slug }}/call \
+  -H "Authorization: Bearer $TOLLBIT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"params":{{ example_params }}}'</pre>
 </div>
 {% endblock %}

@@ -28,7 +28,7 @@ That's what **Tollbit** (https://tollbit.online) is for. This guide walks throug
 
 ## How Tollbit works, step by step
 
-Tollbit is a pay-per-call marketplace for AI tools. One pricing unit: the **credit**. 1 credit = US$ 0.01. New accounts get 100 free credits (US$ 1 of free usage) so you can test the loop before spending anything.
+Tollbit is a pay-per-call marketplace for AI tools. One pricing unit: the **credit**. 1 credit = R$ 0.01 (one Brazilian centavo). New accounts get 100 bonus credits (R$ 1 of free usage) so you can test the loop before spending anything.
 
 ### 1. Create your account
 
@@ -73,7 +73,7 @@ Content-Type: application/json
 {"params": {"url": "https://example.com"}}
 ```
 
-On success you get `request_id`, `tool`, `cost_credits` and the tool's `result`. If your balance is too low you get **HTTP 402** back — the x402-style "payment required" response with top-up instructions, exactly the pattern agents already understand. Top up with `POST /api/v1/billing/topup` (packs: 100 credits for US$ 1, 500 for US$ 4.50, 1,000 for US$ 8, 5,000 for US$ 35).
+On success you get `request_id`, `tool`, `cost_credits` and the tool's `result`. If your balance is too low you get **HTTP 402** back — the x402-style "payment required" response with top-up instructions, exactly the pattern agents already understand. Top up with `POST /api/v1/billing/topup` (packs from 1,000 credits for R$ 10; larger packs add bonus credits).
 
 Two details that matter for trust: **failed calls are refunded automatically** — if the tool errors or your endpoint is down, the credits come back to the buyer's balance. And every call is logged in a per-user ledger (`GET /api/v1/ledger`) with request IDs, so disputes are traceable.
 
@@ -101,7 +101,7 @@ Content-Type: application/json
 
 What's happening under the hood:
 
-- **Price:** anywhere from 1 to 10,000 credits (US$ 0.01 to US$ 100 per call). Default if you omit it: 5.
+- **Price:** anywhere from 1 to 10,000 credits (R$ 0.01 to R$ 100 per call). Default if you omit it: 5.
 - **`body_template`:** a JSON template where `{{param}}` placeholders are filled with the params the agent sends. This is how you map a generic agent call to a specific upstream API shape.
 - **`headers`:** stored and sent on your behalf, so your upstream credentials never appear in the marketplace listing.
 - **SSRF guard:** Tollbit refuses to proxy endpoints on private/loopback addresses, so your tool can't be used to poke at internal networks.
@@ -109,25 +109,25 @@ What's happening under the hood:
 
 ### 4. Get paid
 
-Every successful call on a publisher tool costs the buyer the listed price in credits. **You keep 80%, the platform keeps 20%.** Earned credits land in your account balance and are tracked line by line in your ledger (`GET /api/v1/ledger`), alongside your referral earnings.
+Every successful call on a publisher tool costs the buyer the listed price in credits. **You keep 80% of each call paid with purchased credits; the platform keeps 20%** (rounded in your favour). Calls paid with bonus credits and your own calls don't generate earnings — that's what keeps the marketplace free of fake-account farming. Earned credits land in your account balance and are tracked line by line in your ledger (`GET /api/v1/ledger`), alongside your referral earnings.
 
-There is no listing fee, no monthly charge, no minimum payout threshold to ask about before you start — the 20% is the whole deal, taken per call, and only on successful calls.
+There is no listing fee and no monthly charge — the 20% is the whole deal, taken per call, and only on successful calls. Earnings become withdrawable via Pix after a 7-day hold, from R$ 20 (2,000 credits).
 
 ---
 
 ## Pricing your tool: real numbers
 
-Pricing is the part developers get most wrong, so let's do the arithmetic with the actual unit: **1 credit = US$ 0.01, you keep 80%.**
+Pricing is the part developers get most wrong, so let's do the arithmetic with the actual unit: **1 credit = R$ 0.01, you keep 80%.**
 
-**A commodity utility — 2 credits (US$ 0.02/call).** You earn US$ 0.016 per call. To make US$ 100/month you need roughly 6,250 successful calls, or about 200 a day. This only works if the tool is cheap for you to run *and* agents call it constantly. Hashing, text stats, time utilities: this bracket.
+**A commodity utility — 2 credits (R$ 0.02/call).** You earn about R$ 0.016 per call (2 credits − 20% rounds down to 2, so in practice tiny prices pay you 100% until the fee reaches a whole credit). To make R$ 100/month you need roughly 5,000–6,250 successful calls, or about 200 a day. This only works if the tool is cheap for you to run *and* agents call it constantly. Hashing, text stats, time utilities: this bracket.
 
-**A real tool — 5 credits (US$ 0.05/call).** You earn US$ 0.04 per call. 2,500 calls/month ≈ US$ 100. This is the default price and the right starting point for most scraper-style, parsing, or data-normalization tools: cheap enough that an agent never hesitates, meaningful enough to matter at volume.
+**A real tool — 5 credits (R$ 0.05/call).** You earn R$ 0.04 per call. 2,500 calls/month ≈ R$ 100. This is the default price and the right starting point for most scraper-style, parsing, or data-normalization tools: cheap enough that an agent never hesitates, meaningful enough to matter at volume.
 
-**A specialized, high-value tool — 25 to 50 credits (US$ 0.25–0.50/call).** You earn US$ 0.20–0.40 per call. Just 300 calls/month ≈ US$ 60–120. This bracket fits tools that replace something expensive — a paid data feed, a licensed dataset, an hours-long manual process. If your tool would save an agent operator money they'd otherwise pay elsewhere, price above your cost, not below it.
+**A specialized, high-value tool — 25 to 50 credits (R$ 0.25–0.50/call).** You earn R$ 0.20–0.40 per call. Just 300 calls/month ≈ R$ 60–120. This bracket fits tools that replace something expensive — a paid data feed, a licensed dataset, an hours-long manual process. If your tool would save an agent operator money they'd otherwise pay elsewhere, price above your cost, not below it.
 
 Three pricing rules of thumb:
 
-1. **Start low, raise later.** The first goal is call volume and reviews, not margin. You can re-price at any time; the first hundred buyers care more that the tool works than what it costs.
+1. **Start low.** The first goal is call volume, not margin; the first hundred buyers care more that the tool works than what it costs. (Self-service re-pricing isn't available yet — pick a price you can live with, or contact support to change it.)
 2. **Price against the alternative, not your effort.** An agent's operator compares you to "write my own scraper and babysit it." Your price is a fraction of that.
 3. **Failed calls are free.** The platform refunds credits on errors, so a flaky endpoint doesn't punish buyers — but it does punish your reputation. Fix timeouts before raising prices.
 
@@ -148,7 +148,7 @@ The catalog is sorted by how many calls a tool has received, and agents pick too
 
 ## The snowball: referrals
 
-Tollbit pays referrers **10% of everything their referred users spend** on the platform. Your `referral_code` goes in the signup URL (`https://tollbit.online/signup?ref=CODE`) or the `referral_code` field of `/api/v1/register`. If you're a developer who discovered good tools here, share the link in your docs, your README, the posts you write — the people you recommend are literally funding your next coffee.
+Tollbit pays referrers **10% of what their referred users spend with purchased credits**. Your `referral_code` goes in the signup URL (`https://tollbit.online/signup?ref=CODE`) or the `referral_code` field of `/api/v1/register`. If you're a developer who discovered good tools here, share the link in your docs, your README, the posts you write — the people you recommend are literally funding your next coffee.
 
 ---
 
@@ -170,13 +170,13 @@ Publish once, and you're sellable to every agent runtime that speaks HTTP or MCP
 Nothing upfront. No listing fee, no subscription. You pay 20% per successful call, and only on successful calls.
 
 **What do I actually keep?**
-80% of the call price, in credits. A tool priced at 5 credits earns you 4 credits (US$ 0.04) per call.
+80% of the call price, in credits, for every call paid with purchased credits. A tool priced at 5 credits earns you 4 credits (R$ 0.04) per call.
 
 **What happens when a call fails?**
 The buyer is refunded automatically. You don't earn on failed calls, and neither does the platform.
 
 **Can I charge in real money instead of credits?**
-Credits are the platform's internal unit (1 credit = US$ 0.01). Buyer top-ups are charged via card (Stripe); your earnings are tracked in credits on your account.
+Credits are the platform's unit (1 credit = R$ 0.01). Your earnings are tracked in credits and paid out via Pix after a 7-day hold (minimum R$ 20). Card and Pix top-ups for buyers are opening soon.
 
 **How do agents find my tool?**
 It appears in the marketplace and in `GET /api/v1/tools` the moment it's active, and in MCP `tools/list` immediately after.

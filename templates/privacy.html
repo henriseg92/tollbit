@@ -1,97 +1,49 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Privacy Policy — Tollbit</title>
-<meta name="description" content="Tollbit privacy policy: data collected, API keys, credits and payments, contact.">
-<style>
-  :root { --bg:#0a0e1a; --panel:#111827; --line:#1e2a3e; --txt:#e2e8f0; --dim:#94a3b8; --acc:#4ade80; }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--txt); font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; line-height:1.6; }
-  .wrap { max-width:820px; margin:0 auto; padding:48px 24px 96px; }
-  h1 { font-size:28px; margin:0 0 4px; color:var(--acc); }
-  h2 { font-size:18px; margin:36px 0 8px; color:var(--acc); }
-  .updated { color:var(--dim); font-size:13px; margin-bottom:24px; }
-  p, li { font-size:14px; color:var(--txt); }
-  .dim { color:var(--dim); }
-  a { color:var(--acc); text-decoration:none; }
-  a:hover { text-decoration:underline; }
-  code { background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:1px 5px; font-size:13px; }
-  ul { padding-left:22px; }
-  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px 20px; margin:12px 0; }
-  footer { margin-top:48px; padding-top:16px; border-top:1px solid var(--line); color:var(--dim); font-size:12px; }
-</style>
-</head>
-<body>
-<div class="wrap">
-  <h1>Privacy Policy</h1>
-  <p class="updated">Last updated: December 2026 &middot; Applies to https://tollbit.online</p>
+{% extends "base.html" %}
+{% block title %}Política de Privacidade — Tollbit{% endblock %}
+{% block content %}
+<article class="prose">
+<h1 class="page-title">Política de Privacidade</h1>
+<p class="updated">Última atualização: 14 de dezembro de 2026 · Aplica-se a {{ site_url }} e à API.{% if locale != 'pt' %} · This policy is written in Portuguese (Brazil), the governing language.{% endif %}</p>
 
-  <p>Tollbit ("the platform", "we", "us") operates a pay-per-call marketplace of tools for AI agents.
-  This policy explains what data we collect, why, and how it is handled. By creating an account or
-  using the API you agree to the practices described here.</p>
+<p>Esta política explica quais dados a Tollbit trata, por que, por quanto tempo e quais são os seus direitos, nos termos da Lei Geral de Proteção de Dados (Lei 13.709/2018 — LGPD).</p>
 
-  <h2>1. Data we collect</h2>
-  <div class="panel">
-    <ul>
-      <li><strong>Account data:</strong> e-mail address, display name (optional) and a salted password hash (PBKDF2-SHA256). We never store plaintext passwords.</li>
-      <li><strong>API keys:</strong> each account receives one or more API keys (prefix <code>tb_live_</code>) used to authenticate requests.</li>
-      <li><strong>Usage data:</strong> tool calls made through the API or MCP endpoint — which tool, when, the calling account, and the outcome.</li>
-      <li><strong>Credit ledger:</strong> every credit movement (top-ups, tool payments, referrals, signup bonus) is recorded as an immutable ledger entry.</li>
-      <li><strong>Referral data:</strong> a referral code linked to the account that invited you, so referral rewards can be paid.</li>
-      <li><strong>Server logs:</strong> standard technical logs (IP address, user agent, request path) retained for security and abuse prevention.</li>
-    </ul>
-  </div>
+<h2>1. Dados que tratamos</h2>
+<ul>
+  <li><strong>Conta:</strong> e-mail, nome opcional e a senha guardada apenas como hash (PBKDF2-SHA256 com sal). Nunca guardamos a senha em texto.</li>
+  <li><strong>Credenciais:</strong> API keys e sessões são guardadas apenas como hash SHA-256. Mostramos a API key completa uma única vez; depois só os primeiros e últimos caracteres.</li>
+  <li><strong>Uso:</strong> para cada chamada guardamos a ferramenta, data, custo, duração, resultado (sucesso ou erro) e os <em>nomes</em> dos parâmetros enviados. Os <em>valores</em> dos parâmetros e as respostas das ferramentas não são armazenados.</li>
+  <li><strong>Financeiro:</strong> extrato de créditos (recargas, chamadas, bônus, ganhos, saques) e, ao pedir um saque, a chave Pix informada.</li>
+  <li><strong>Indicações:</strong> qual conta indicou você. Quem indicou vê apenas seu e-mail mascarado (ex.: <code class="inline">an***@dominio.com</code>), a data de cadastro e o total gasto.</li>
+  <li><strong>Técnicos:</strong> endereço IP e user agent nos logs do servidor e, temporariamente em memória, para limitar tentativas de login e cadastro.</li>
+</ul>
 
-  <h2>2. API keys</h2>
-  <ul>
-    <li>API keys authenticate every call to the REST API and the MCP endpoint. Treat them like passwords.</li>
-    <li>Keys are stored in a way that allows verification; keep them secret and rotate them from your dashboard if compromised.</li>
-    <li>Deleting or rotating a key revokes access immediately for that key.</li>
-  </ul>
+<h2>2. Para que usamos</h2>
+<ul>
+  <li>Prestar o serviço: autenticar, executar e cobrar as chamadas, pagar publishers e indicações (execução de contrato).</li>
+  <li>Prevenir fraude e abuso: limites de tentativas, revisão de saques e carência de ganhos (legítimo interesse).</li>
+  <li>Cumprir obrigações legais e fiscais sobre pagamentos (obrigação legal).</li>
+</ul>
+<p>Não vendemos dados, não usamos cookies de rastreamento ou publicidade e não carregamos scripts ou fontes de terceiros nas páginas.</p>
 
-  <h2>3. Credits and payments</h2>
-  <ul>
-    <li>Credits are prepaid usage units (1 credit = R$ 0.01) used to pay for tool calls and for publishing tools on the marketplace.</li>
-    <li>Credit top-ups are processed by <strong>Stripe</strong>. We do not see or store your full card number, CVC or bank details — payment data is handled by Stripe as our payment processor. If no payment provider is configured, the platform runs in demo mode and no real charges occur.</li>
-    <li>Tool publishers receive a share of the credits spent on their tools (see the marketplace terms). Referral rewards are credited automatically.</li>
-    <li>Transaction records (amount in credits, tool, counterparty, timestamp) are retained for accounting and dispute resolution.</li>
-  </ul>
+<h2>3. Cookies</h2>
+<p>Usamos apenas cookies necessários: <code class="inline">tollbit_session</code> (sessão, HttpOnly, Secure, 30 dias), <code class="inline">lang</code> (idioma) e <code class="inline">cur</code> (moeda de exibição).</p>
 
-  <h2>4. Cookies</h2>
-  <p>The website uses a single session cookie (<code>tollbit_session</code>) to keep you logged in for up to 30 days.
-  It is set to HttpOnly and SameSite=Lax, and it is only used for authentication — no advertising or tracking cookies.</p>
+<h2>4. Ferramentas de terceiros</h2>
+<p>Quando você chama uma ferramenta, os parâmetros enviados são repassados ao serviço que a executa: APIs públicas usadas pelas ferramentas nativas (Wikipedia, Open-Meteo, open.er-api.com ou o site informado em <code class="inline">url.fetch</code>) ou o endpoint do publisher que criou a ferramenta. Esses serviços têm políticas próprias. Não envie dados pessoais ou sigilosos para ferramentas em que você não confia.</p>
 
-  <h2>5. Data sharing</h2>
-  <ul>
-    <li>We do <strong>not</strong> sell your personal data.</li>
-    <li>We share data only with: Stripe (payment processing), hosting/infrastructure providers required to run the service, and law enforcement when legally required.</li>
-    <li>Public marketplace listings show only the tool name, description, price and aggregate usage counters — never the owner's personal data.</li>
-  </ul>
+<h2>5. Compartilhamento</h2>
+<p>Compartilhamos dados apenas com: provedores de infraestrutura e hospedagem necessários para operar o serviço; o processador de pagamentos, quando os pagamentos forem ativados; a instituição financeira que processa os Pix de saque; e autoridades, quando exigido por lei.</p>
 
-  <h2>6. Security</h2>
-  <p>Transport is encrypted with HTTPS/TLS. Passwords are hashed with a strong KDF. API keys are
-  random 256-bit tokens. Access to production data is restricted to maintainers of the platform.</p>
+<h2>6. Retenção</h2>
+<p>Dados de conta e o extrato financeiro são mantidos enquanto a conta existir e, depois, pelo prazo exigido pela legislação fiscal e contábil. Sessões expiram em 30 dias. Logs técnicos são mantidos pelo período necessário à segurança e ao Marco Civil da Internet.</p>
 
-  <h2>7. Your rights</h2>
-  <p>You may request access to your data, correction of inaccurate data, or account and data deletion by
-  contacting us (below). Account deletion removes account data and anonymizes ledger entries required for
-  accounting.</p>
+<h2>7. Segurança</h2>
+<p>Tráfego somente via HTTPS (HSTS), senhas e credenciais armazenadas como hash, proteção contra CSRF e SSRF, cabeçalhos de segurança e limites de tentativas. Nenhum sistema é infalível: se suspeitar que sua API key vazou, gere outra no painel — a anterior para de funcionar na hora.</p>
 
-  <h2>8. Changes</h2>
-  <p>We may update this policy; material changes will be announced on the platform. The "Last updated"
-  date above reflects the current version.</p>
+<h2>8. Seus direitos</h2>
+<p>Você pode pedir confirmação, acesso, correção, portabilidade ou exclusão dos seus dados, e revogar consentimentos, escrevendo para <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>. Respondemos em até 15 dias. Também é possível reclamar à ANPD.</p>
 
-  <h2>9. Contact</h2>
-  <p>Questions, data requests or reports: open an issue at
-  <a href="https://github.com/henriseg92/tollbit/issues">github.com/henriseg92/tollbit/issues</a>
-  or reach out through the platform dashboard.</p>
-
-  <footer>
-    Tollbit — pay-per-call infrastructure for AI agents &middot;
-    <a href="/">Home</a> &middot; <a href="/docs">Docs</a> &middot; <a href="/privacy">Privacy</a>
-  </footer>
-</div>
-</body>
-</html>
+<h2>9. Alterações</h2>
+<p>Mudanças relevantes serão avisadas no site com antecedência. A data no topo indica a versão em vigor.</p>
+</article>
+{% endblock %}

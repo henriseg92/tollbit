@@ -1,4 +1,8 @@
 User-agent: *
 Allow: /
+Disallow: /dashboard
+Disallow: /withdrawals
+Disallow: /admin
+Disallow: /api/v1/
 
 Sitemap: https://tollbit.online/sitemap.xml

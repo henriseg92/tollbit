@@ -24,8 +24,8 @@ Um bloco de metadados compartilhado + adaptações por diretório + textos pront
 Tollbit is pay-per-call infrastructure for AI agents. Agents connect to a single MCP endpoint
 and pay per tool call with micro-credits (1 credit = R$ 0.01). It ships 7 built-in tools
 (time.now, text.stats, hash.text, url.fetch, wiki.search, currency.convert, weather.now),
-lets you publish your own tools via REST or MCP, and pays publishers 80% of every call plus
-a 10% referral reward. 100 free credits on signup. Insufficient balance returns HTTP 402.
+lets you publish your own tools via REST or MCP, and pays publishers 80% of every call paid with purchased credits plus
+a 10% referral reward. 100 bonus credits on signup. Insufficient balance returns HTTP 402.
 ```
 
 ---
@@ -85,7 +85,7 @@ I'd like to submit Tollbit to mcp.directory. Details:
 - MCP endpoint: https://tollbit.online/mcp (streamable HTTP / JSON-RPC 2.0)
 - Auth: API key via Authorization: Bearer <api_key> (users register free at /signup)
 - Description: Pay-per-call tool marketplace for AI agents. Agents call tools with
-  micro-credits (1 credit = R$ 0.01); publishers earn 80% of every call. 7 built-in
+  micro-credits (1 credit = R$ 0.01); publishers earn 80% of every call paid with purchased credits. 7 built-in
   tools + user-published tools. Insufficient balance returns HTTP 402.
 - Category: Payments / Marketplace
 - Tags: payments, billing, credits, marketplace, tools, ai-agents, x402, pay-per-call

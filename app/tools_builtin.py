@@ -19,16 +19,15 @@ def _err(msg):
     return False, None, msg
 
 # 1) time.now - current UTC time
-@builtin("time.now", "Time Now", "Current UTC datetime, unix timestamp and ISO week. Price: 1 credit.", 1, [])
+@builtin("time.now", "Time Now", "Current UTC datetime, unix timestamp and ISO week.", 1, [])
 def t_time(params):
     d = datetime.now(timezone.utc)
     return True, {"utc": d.isoformat(), "unix": int(d.timestamp()),
-                  "iso_week": f"{d.isocalendar()[0]}-W{d.isocalendar()[1]:02d}",
-                  "tz_offset_seconds": -d.astimezone().utcoffset().total_seconds()}, None
+                  "iso_week": f"{d.isocalendar()[0]}-W{d.isocalendar()[1]:02d}"}, None
 
 # 2) text.stats - text analytics
-@builtin("text.stats", "Text Stats", "Word/char/line counts, sha256, base64 and reading time for a text. Price: 2 credits.", 2,
-          [{"name": "text", "type": "string", "required": True, "desc": "Input text"}])
+@builtin("text.stats", "Text Stats", "Word/char/line counts, sha256, base64 and reading time for a text.", 2,
+          [{"name": "text", "type": "string", "required": True, "desc": "Input text", "example": "Hello, agents!"}])
 def t_text_stats(params):
     text = str(params.get("text", ""))
     words = len(re.findall(r"\S+", text))
@@ -39,8 +38,8 @@ def t_text_stats(params):
                   "reading_seconds": int(words / 200 * 60)}, None
 
 # 3) hash.text - hashing utilities
-@builtin("hash.text", "Hash Text", "MD5/SHA1/SHA256/SHA512 hashes of a text. Price: 1 credit.", 1,
-          [{"name": "text", "type": "string", "required": True, "desc": "Input text"},
+@builtin("hash.text", "Hash Text", "MD5/SHA1/SHA256/SHA512 hashes of a text.", 1,
+          [{"name": "text", "type": "string", "required": True, "desc": "Input text", "example": "Hello, agents!"},
            {"name": "algo", "type": "string", "required": False, "desc": "md5|sha1|sha256|sha512", "default": "sha256"}])
 def t_hash(params):
     text = str(params.get("text", ""))
@@ -51,8 +50,8 @@ def t_hash(params):
     return True, {"algo": algo, "hash": h}, None
 
 # 4) url.fetch - fetch a web page
-@builtin("url.fetch", "URL Fetch", "Fetch any URL: status, title, meta description, word count and first 2000 chars. Price: 4 credits.", 4,
-          [{"name": "url", "type": "string", "required": True, "desc": "Absolute http(s) URL"}])
+@builtin("url.fetch", "URL Fetch", "Fetch any URL: status, title, meta description, word count and first 2000 chars.", 4,
+          [{"name": "url", "type": "string", "required": True, "desc": "Absolute http(s) URL", "example": "https://example.com"}])
 def t_url_fetch(params):
     url = str(params.get("url", "")).strip()
     if not url.startswith(("http://", "https://")):
@@ -85,8 +84,8 @@ def t_url_fetch(params):
         return _err(f"fetch error: {type(e).__name__}")
 
 # 5) wiki.search - Wikipedia search + summary (great grounding tool)
-@builtin("wiki.search", "Wikipedia Search", "Search Wikipedia and get a summary of the top result. Ideal for agent grounding. Price: 5 credits.", 5,
-          [{"name": "query", "type": "string", "required": True, "desc": "Search query"},
+@builtin("wiki.search", "Wikipedia Search", "Search Wikipedia and get a summary of the top result. Ideal for agent grounding.", 5,
+          [{"name": "query", "type": "string", "required": True, "desc": "Search query", "example": "Alan Turing"},
            {"name": "lang", "type": "string", "required": False, "desc": "Language code (pt, en...)", "default": "pt"}])
 def t_wiki(params):
     q = str(params.get("query", "")).strip()
@@ -115,10 +114,10 @@ def t_wiki(params):
         return _err(f"wiki error: {type(e).__name__}")
 
 # 6) currency.convert - exchange rates
-@builtin("currency.convert", "Currency Convert", "Convert amounts between currencies using live FX rates (free, no API key). Price: 5 credits.", 5,
-          [{"name": "amount", "type": "number", "required": True, "desc": "Amount to convert"},
-           {"name": "from", "type": "string", "required": True, "desc": "Source currency code (USD, BRL...)"},
-           {"name": "to", "type": "string", "required": True, "desc": "Target currency code"}])
+@builtin("currency.convert", "Currency Convert", "Convert amounts between currencies using live FX rates (free, no API key).", 5,
+          [{"name": "amount", "type": "number", "required": True, "desc": "Amount to convert", "example": 100},
+           {"name": "from", "type": "string", "required": True, "desc": "Source currency code (USD, BRL...)", "example": "USD"},
+           {"name": "to", "type": "string", "required": True, "desc": "Target currency code", "example": "BRL"}])
 def t_currency(params):
     try:
         amount = float(params.get("amount", 0))
@@ -136,8 +135,8 @@ def t_currency(params):
         return _err(f"currency error: {type(e).__name__}")
 
 # 7) weather.now - current weather (open-meteo, free)
-@builtin("weather.now", "Weather Now", "Current weather for any city (free open-meteo API, no key). Price: 5 credits.", 5,
-          [{"name": "city", "type": "string", "required": True, "desc": "City name"},
+@builtin("weather.now", "Weather Now", "Current weather for any city (free open-meteo API, no key).", 5,
+          [{"name": "city", "type": "string", "required": True, "desc": "City name", "example": "São Paulo"},
            {"name": "units", "type": "string", "required": False, "desc": "metric|imperial", "default": "metric"}])
 def t_weather(params):
     city = str(params.get("city", "")).strip()
@@ -160,12 +159,18 @@ def t_weather(params):
         return _err(f"weather error: {type(e).__name__}")
 
 def seed_builtins(conn):
+    """Insert or refresh the built-in tools so names, descriptions and prices
+    in the database always match the code."""
+    ts = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     for slug, t in BUILTIN_TOOLS.items():
         exists = conn.execute("SELECT id FROM tools WHERE slug = ?", (slug,)).fetchone()
-        if not exists:
+        if exists:
+            conn.execute("UPDATE tools SET name = ?, description = ?, price_credits = ?, kind = 'builtin', "
+                         "category = 'builtin', active = 1 WHERE slug = ?",
+                         (t["name"], t["description"], t["price_credits"], slug))
+        else:
             conn.execute("INSERT INTO tools (slug, name, description, category, price_credits, kind, active, created_at) VALUES (?,?,?,?,?,?,?,?)",
-                         (slug, t["name"], t["description"], "builtin", t["price_credits"], "builtin", 1,
-                          time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())))
+                         (slug, t["name"], t["description"], "builtin", t["price_credits"], "builtin", 1, ts))
 
 def execute_tool(slug, params):
     t = BUILTIN_TOOLS.get(slug)

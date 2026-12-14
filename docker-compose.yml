@@ -1,3 +1,4 @@
+# Local/self-hosted run. Production runs on Easypanel (see README).
 services:
   tollbit:
     build: .
@@ -8,4 +9,6 @@ services:
     environment:
       - TOLLBIT_DB=/app/data/tollbit.db
       - TOLLBIT_ADMIN_EMAILS=${TOLLBIT_ADMIN_EMAILS:-}
+      - TOLLBIT_SITE_URL=${TOLLBIT_SITE_URL:-http://localhost:8000}
+      - TOLLBIT_DEMO_PAYMENTS=${TOLLBIT_DEMO_PAYMENTS:-0}
     restart: unless-stopped

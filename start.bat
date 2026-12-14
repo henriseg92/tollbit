@@ -17,4 +17,5 @@ echo [2/3] Instalando dependencias...
 echo [3/3] Iniciando servidor em http://127.0.0.1:8000 
 start "" http://127.0.0.1:8000 
 set TOLLBIT_DEMO_PAYMENTS=1
+set TOLLBIT_SITE_URL=http://127.0.0.1:8000
 .venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000

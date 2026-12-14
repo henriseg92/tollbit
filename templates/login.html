@@ -1,21 +1,21 @@
 {% extends "base.html" %}
-{% block title %}Login — Tollbit{% endblock %}
+{% block title %}{{ t('login.title') }} — Tollbit{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block content %}
 <div class="auth-card panel">
   <h1>{{ t('login.title') }}</h1>
   <p class="sub">{{ t('login.sub') }}</p>
   {% if error %}<div class="error-box">{{ error }}</div>{% endif %}
   <form method="post" action="/login">
-    <label>{{ t('login.email') }}</label>
-    <input type="email" name="email" required placeholder="voce@agente.ai">
-    <label>{{ t('login.password') }}</label>
-    <input type="password" name="password" required placeholder="••••••••">
-    <div style="margin-top:18px">
-      <button class="btn btn-primary" type="submit" style="width:100%">{{ t('login.submit') }}</button>
-    </div>
+    <input type="hidden" name="next" value="{{ next or '/dashboard' }}">
+    <label for="email">{{ t('login.email') }}</label>
+    <input id="email" type="email" name="email" required autocomplete="email" maxlength="254">
+    <label for="password">{{ t('login.password') }}</label>
+    <input id="password" type="password" name="password" required autocomplete="current-password" maxlength="256">
+    <button class="btn btn-primary" type="submit">{{ t('login.submit') }}</button>
   </form>
-  <p class="dim" style="margin-top:14px;text-align:center;font-size:12.5px">
-    {{ t('login.no_account') }} <a href="/signup">{{ t('login.create_free') }}</a> {{ t('login.bonus_hint') }}
+  <p class="dim" style="margin-top:16px;text-align:center;font-size:13.5px">
+    {{ t('login.no_account') }} <a href="/signup">{{ t('login.create_free') }}</a> {{ t('login.bonus_hint', bonus=econ.signup_bonus) }}
   </p>
 </div>
 {% endblock %}

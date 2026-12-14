@@ -109,7 +109,7 @@ def test_insufficient_balance_402(setup):
     bal = client.get("/api/v1/me", headers=auth(a["api_key"])).json()["balance_credits"]
     if bal > 0:
         from app.db import execute
-        execute("UPDATE users SET balance_credits = 0 WHERE email = 'alice@bot.ai'")
+        execute("UPDATE users SET balance_credits = 0, bonus_credits = 0 WHERE email = 'alice@bot.ai'")
     r = client.post("/api/v1/tools/time.now/call", headers=auth(a["api_key"]), json={"params": {}})
     assert r.status_code == 402
     body = r.json()
@@ -121,7 +121,7 @@ def test_topup_then_call(setup):
     a = setup["a"]
     r = client.post("/api/v1/billing/topup", headers=auth(a["api_key"]), json={"pack_index": 0})
     assert r.status_code == 200
-    assert r.json()["credits"] == 100
+    assert r.json()["credits"] == 1000
     r = client.post("/api/v1/tools/time.now/call", headers=auth(a["api_key"]), json={"params": {}})
     assert r.status_code == 200
 
@@ -308,7 +308,7 @@ def test_failed_publisher_call_moves_no_money(setup):
 
 def test_topup_disabled_without_payment_provider(setup, monkeypatch):
     from app import main as m
-    monkeypatch.setattr(m, "DEMO_PAYMENTS", False)
+    monkeypatch.setattr(m, "PAYMENTS_ENABLED", False)
     a = setup["a"]
     r = client.post("/api/v1/billing/topup", headers=auth(a["api_key"]), json={"pack_index": 0})
     assert r.status_code == 503

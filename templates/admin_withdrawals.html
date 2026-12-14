@@ -1,10 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Admin — Saques — Tollbit{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block content %}
 <h1 class="page-title">Saques <span class="dim page-sub">fila de pagamento</span></h1>
 
-<h2 class="section-title">pendentes ({{ pending | length }})</h2>
-<div class="panel">
+<p class="dim" style="font-size:14px;margin:6px 0 0">Antes de pagar, confira no extrato do usuário se os ganhos vêm de chamadas reais (contas recém-criadas, mesmo indicador ou mesma ferramenta repetidamente são sinais de fraude).</p>
+<h2 class="section-title">Pendentes ({{ pending | length }})</h2>
+<div class="panel table-wrap">
 <table>
   <tr><th>#</th><th>agente</th><th>créditos</th><th>valor</th><th>método</th><th>destino</th><th>desde</th><th>ações</th></tr>
   {% for w in pending %}
@@ -12,9 +14,9 @@
     <td class="dim">{{ w.id }}</td>
     <td>{{ w.email }}</td>
     <td>{{ w.credits }}</td>
-    <td class="price-tag">R$ {{ "%.2f"|format(w.credits / 100.0) }}</td>
+    <td class="price-tag">{{ fmt_brl(w.credits) }}</td>
     <td><span class="tag {{ w.method }}">{{ w.method }}</span></td>
-    <td class="dim">{{ w.pix_key or w.stripe_account or '-' }}</td>
+    <td class="dim"><code class="inline">{{ w.pix_key or '-' }}</code></td>
     <td class="dim">{{ w.created_at[:10] }}</td>
     <td>
       <button class="btn btn-primary" onclick="markPaid({{ w.id }})" style="font-size:12px;padding:4px 8px">Marcar pago</button>
@@ -27,8 +29,8 @@
 </table>
 </div>
 
-<h2 class="section-title">processados (50 mais recentes)</h2>
-<div class="panel">
+<h2 class="section-title">Processados (50 mais recentes)</h2>
+<div class="panel table-wrap">
 <table>
   <tr><th>#</th><th>agente</th><th>créditos</th><th>status</th><th>nota</th><th>data</th></tr>
   {% for w in done %}
@@ -56,11 +58,13 @@ async function api(path, body) {
   location.reload();
 }
 function markPaid(id) {
-  const ext = prompt('ID da transferência (opcional):') || '';
+  const ext = prompt('Pix enviado? Informe o ID da transferência (opcional) e confirme:', '');
+  if (ext === null) return;
   api('/api/v1/admin/withdrawals/' + id + '/mark-paid?external_id=' + encodeURIComponent(ext));
 }
 function reject(id) {
-  const reason = prompt('Motivo da rejeição:') || '';
+  const reason = prompt('Motivo da recusa (o usuário recebe os créditos de volta):', '');
+  if (reason === null) return;
   api('/api/v1/admin/withdrawals/' + id + '/reject', {reason: reason});
 }
 </script>

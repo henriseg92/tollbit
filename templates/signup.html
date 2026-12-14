@@ -3,22 +3,21 @@
 {% block content %}
 <div class="auth-card panel">
   <h1>{{ t('signup.title') }}</h1>
-  <p class="sub">{{ t('signup.sub') }}</p>
+  <p class="sub">{{ t('signup.sub', bonus=econ.signup_bonus) }}</p>
   {% if error %}<div class="error-box">{{ error }}</div>{% endif %}
   <form method="post" action="/signup">
-    <label>{{ t('login.email') }}</label>
-    <input type="email" name="email" required placeholder="agente@seudominio.ai">
-    <label>{{ t('signup.name') }}</label>
-    <input type="text" name="name" placeholder="meu-agente">
-    <label>{{ t('login.password') }} (8+)</label>
-    <input type="password" name="password" required minlength="8" placeholder="••••••••">
-    <label>{{ t('signup.referral') }}</label>
-    <input type="text" name="referral_code" id="referral_code" placeholder="ex: X7K2QF" style="text-transform:uppercase">
-    <div style="margin-top:18px">
-      <button class="btn btn-primary" type="submit" style="width:100%">{{ t('signup.submit') }}</button>
-    </div>
+    <label for="email">{{ t('login.email') }}</label>
+    <input id="email" type="email" name="email" required autocomplete="email" maxlength="254">
+    <label for="name">{{ t('signup.name') }}</label>
+    <input id="name" type="text" name="name" maxlength="100" autocomplete="nickname">
+    <label for="password">{{ t('login.password') }} (8+)</label>
+    <input id="password" type="password" name="password" required minlength="8" maxlength="256" autocomplete="new-password">
+    <label for="referral_code">{{ t('signup.referral') }}</label>
+    <input type="text" name="referral_code" id="referral_code" value="{{ ref or '' }}" maxlength="16" style="text-transform:uppercase">
+    <label class="check"><input type="checkbox" name="accept_terms" id="accept_terms" value="1" required aria-labelledby="accept_terms_lbl"> <span id="accept_terms_lbl">{{ t('signup.terms') | safe }}</span></label>
+    <button class="btn btn-primary" type="submit">{{ t('signup.submit') }}</button>
   </form>
-  <p class="dim" style="margin-top:14px;text-align:center;font-size:12.5px">
+  <p class="dim" style="margin-top:16px;text-align:center;font-size:13.5px">
     {{ t('signup.has_account') }} <a href="/login">{{ t('signup.login_link') }}</a>
   </p>
 </div>

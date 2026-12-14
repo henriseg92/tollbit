@@ -1,42 +1,49 @@
 {% extends "base.html" %}
 {% block title %}Admin — Tollbit{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block content %}
-<h1 class="page-title">Admin <span class="dim page-sub">plataforma</span></h1>
-
-<div class="stats-strip">
-  <div class="stat"><div class="num">{{ stats.users }}</div><div class="lbl">agentes</div></div>
-  <div class="stat"><div class="num">{{ stats.total_calls }}</div><div class="lbl">chamadas</div></div>
-  <div class="stat"><div class="num">{{ stats.call_credits }}</div><div class="lbl">créditos girados</div></div>
-  <div class="stat"><div class="num">{{ stats.platform_fees }}</div><div class="lbl">fees (20%)</div></div>
-  <div class="stat"><div class="num">R$ {{ "%.2f"|format((stats.revenue_cents or 0) / 100) }}</div><div class="lbl">receita</div></div>
+<div class="row-between">
+  <h1 class="page-title">Admin <span class="dim page-sub">visão da plataforma</span></h1>
+  <a class="btn btn-primary" href="/admin/withdrawals">Fila de saques →</a>
 </div>
 
-<h2 class="section-title">ferramentas (top por chamadas)</h2>
-<div class="panel">
+<div class="stats-strip">
+  <div class="stat"><div class="num">{{ stats.users | num }}</div><div class="lbl">contas</div></div>
+  <div class="stat"><div class="num">{{ stats.total_calls | num }}</div><div class="lbl">chamadas ok</div></div>
+  <div class="stat"><div class="num">{{ stats.call_credits | num }}</div><div class="lbl">créditos usados</div><div class="sub">{{ fmt_brl(stats.call_credits) }}</div></div>
+  <div class="stat"><div class="num">{{ stats.platform_fees | num }}</div><div class="lbl">taxas ({{ econ.fee_pct }}%) em cr</div><div class="sub">{{ fmt_brl(stats.platform_fees) }}</div></div>
+  <div class="stat"><div class="num">{{ fmt_price_brl(stats.revenue_cents or 0) }}</div><div class="lbl">recargas pagas ({{ stats.paid_topups }})</div></div>
+</div>
+
+<h2 class="section-title">Ferramentas (top por chamadas)</h2>
+<div class="panel table-wrap">
 <table>
-  <tr><th>slug</th><th>tipo</th><th>preço</th><th>chamadas</th><th>receita (cr)</th></tr>
-  {% for t in top_tools %}
+  <tr><th>slug</th><th>tipo</th><th>preço</th><th>chamadas</th><th>créditos movimentados</th></tr>
+  {% for tl in top_tools %}
   <tr>
-    <td><a href="/tools/{{ t.slug }}">{{ t.slug }}</a></td>
-    <td><span class="tag {{ t.kind }}">{{ t.kind }}</span></td>
-    <td class="price-tag">{{ t.price_credits }} cr</td>
-    <td>{{ t.call_count }}</td>
-    <td class="accent">{{ t.revenue_credits }}</td>
+    <td><a href="/tools/{{ tl.slug }}">{{ tl.slug }}</a></td>
+    <td><span class="tag {{ tl.kind }}">{{ tl.kind }}</span></td>
+    <td class="price-tag">{{ tl.price_credits }} cr</td>
+    <td>{{ tl.call_count | num }}</td>
+    <td class="accent">{{ tl.revenue_credits | num }}</td>
   </tr>
   {% endfor %}
 </table>
 </div>
 
-<h2 class="section-title">agentes (100 mais recentes)</h2>
-<div class="panel">
+<h2 class="section-title">Contas (100 mais recentes)</h2>
+<div class="panel table-wrap">
 <table>
-  <tr><th>id</th><th>email</th><th>saldo</th><th>gasto</th><th>desde</th></tr>
+  <tr><th>id</th><th>e-mail</th><th>saldo</th><th>bônus</th><th>gasto</th><th>ganho</th><th>indicado por</th><th>desde</th></tr>
   {% for u in users %}
   <tr>
     <td class="dim">{{ u.id }}</td>
     <td>{{ u.email }}</td>
-    <td>{{ u.balance_credits }}</td>
-    <td>{{ u.total_spent_credits }}</td>
+    <td>{{ u.balance_credits | num }}</td>
+    <td class="dim">{{ u.bonus_credits | num }}</td>
+    <td>{{ u.total_spent_credits | num }}</td>
+    <td class="pos">{{ u.total_earned_credits | num }}</td>
+    <td class="dim">{{ ('#' ~ u.referred_by) if u.referred_by else '—' }}</td>
     <td class="dim">{{ u.created_at[:10] }}</td>
   </tr>
   {% endfor %}

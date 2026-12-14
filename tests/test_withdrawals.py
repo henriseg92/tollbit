@@ -37,7 +37,7 @@ def fund_with_earnings(email, credits):
 def setup():
     a = register("wdrawer@bot.ai")
     # fund the account well above the minimum, with withdrawable (earned) credits
-    execute("UPDATE users SET balance_credits = 0 WHERE email = 'wdrawer@bot.ai'")
+    execute("UPDATE users SET balance_credits = 0, bonus_credits = 0 WHERE email = 'wdrawer@bot.ai'")
     fund_with_earnings("wdrawer@bot.ai", 10000)
     return {"a": a}
 
@@ -49,12 +49,12 @@ def test_page_renders(setup):
     assert r.status_code == 303
     r = client.get("/withdrawals")
     assert r.status_code == 200, r.text
-    assert "Saque" in r.text or "saque" in r.text.lower()
+    assert "Pix" in r.text
 
 
 def test_min_withdrawal_enforced(setup):
     a = setup["a"]
-    r = client.post("/api/v1/withdrawals", headers=auth(a["api_key"]), json={"credits": 100, "method": "pix", "pix_key": "11999999999"})
+    r = client.post("/api/v1/withdrawals", headers=auth(a["api_key"]), json={"credits": 100, "method": "pix", "pix_key": "+5511999999999"})
     assert r.status_code == 400
 
 
@@ -67,7 +67,7 @@ def test_pix_key_required(setup):
 def test_create_withdrawal_pix(setup):
     a = setup["a"]
     r = client.post("/api/v1/withdrawals", headers=auth(a["api_key"]),
-                    json={"credits": 2000, "method": "pix", "pix_key": "11999999999"})
+                    json={"credits": 2000, "method": "pix", "pix_key": "+5511999999999"})
     assert r.status_code == 200, r.text
     data = r.json()
     assert data["status"] == "pending"
@@ -118,22 +118,22 @@ def test_admin_mark_paid(setup):
 
 def test_reject_refunds_credits(setup):
     b = register("rejecter@bot.ai")
-    execute("UPDATE users SET balance_credits = 0 WHERE email = 'rejecter@bot.ai'")
+    execute("UPDATE users SET balance_credits = 0, bonus_credits = 0 WHERE email = 'rejecter@bot.ai'")
     fund_with_earnings("rejecter@bot.ai", 5000)
     r = client.post("/api/v1/withdrawals", headers=auth(b["api_key"]),
-                    json={"credits": 2000, "method": "stripe", "stripe_account": "acct_123"})
+                    json={"credits": 2000, "method": "pix", "pix_key": "52998224725"})
     assert r.status_code == 200, r.text
     wid = r.json()["withdrawal_id"]
     a = setup["a"]
     r = client.post(f"/api/v1/admin/withdrawals/{wid}/reject", headers=auth(a["api_key"]),
-                    json={"reason": "conta stripe invalida"})
+                    json={"reason": "chave pix invalida"})
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "rejected"
     assert r.json()["refunded_credits"] == 2000
     bal = client.get("/api/v1/me", headers=auth(b["api_key"])).json()["balance_credits"]
     assert bal == 5000  # refunded
     w = one("SELECT admin_note FROM withdrawals WHERE id = ?", (wid,))
-    assert w["admin_note"] == "conta stripe invalida"
+    assert w["admin_note"] == "chave pix invalida"
     # refunded credits are withdrawable again
     assert _billing.withdrawable_credits(one("SELECT id FROM users WHERE email='rejecter@bot.ai'")["id"]) == 5000
 
@@ -155,13 +155,13 @@ def test_list_my_withdrawals(setup):
     assert ws and ws[0]["id"] == setup["wid"]
     assert "pix_key" in ws[0]
     # full pix key must never be exposed
-    assert ws[0]["pix_key"] != "11999999999"
+    assert ws[0]["pix_key"] != "+5511999999999"
 
 
 def test_unauthenticated_401():
     saved = client.cookies.pop("tollbit_session", None)
     try:
-        r = client.post("/api/v1/withdrawals", json={"credits": 2000, "method": "pix", "pix_key": "x"})
+        r = client.post("/api/v1/withdrawals", json={"credits": 2000, "method": "pix", "pix_key": "+5511999999999"})
         assert r.status_code == 401
     finally:
         if saved:

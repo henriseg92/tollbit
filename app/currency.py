@@ -1,21 +1,13 @@
-"""Currency layer: local-currency price display on top of the USD-credit model.
+"""Currency layer: local-currency price *display* on top of BRL credits.
 
-Model: 1 credit = US$ 0.01 (USD base). `rate_per_credit` is how many local
-currency units one credit is worth (0.01 USD × fx_to_usd). Values below are
-market FX of 2026-12-11 (AwesomeAPI); BRL follows the commercial dollar
-(dólar comercial). PLACEHOLDERS: update by hand, or plug in a live FX source
-(BCB PTAX API) later.
+Model (see app/config.py): 1 credit = R$ 0.01. Every other currency is only a
+display conversion through USD cross rates; nothing is ever charged or paid
+out in them.
 
-`fx_to_usd` = how many local units per 1 USD (used to convert the BRL-priced
-top-up packs, whose price_cents are stored in BRL cents).
+`fx_to_usd` = local units per 1 USD. The values below are a static fallback;
+a background refresher keeps them current (start_fx_refresher).
 
-detect_currency mirrors the locale resolution: cookie `cur` > ?cur= >
-locale default (pt→BRL, es→ARS) > USD — the displayed currency always
-reflects the visitor's location.
-
-FX rates are kept fresh by a background refresher (see start_fx_refresher):
-live rates are fetched periodically and applied in place; if the fetch ever
-fails, the static values in CURRENCIES below keep working as a fallback.
+detect_currency: cookie `cur` > ?cur= > locale default (pt->BRL, es->ARS) > USD.
 """
 import json
 import logging
@@ -29,13 +21,14 @@ log = logging.getLogger("tollbit.currency")
 CUR_COOKIE = "cur"
 
 CURRENCIES = {
-    # symbol, rate_per_credit (local units per 1 credit), fx_to_usd (local per USD)
-    "USD": {"symbol": "$",    "rate_per_credit": 0.01,    "fx_to_usd": 1.0},
-    "BRL": {"symbol": "R$",   "rate_per_credit": 0.05745, "fx_to_usd": 5.745},
-    "EUR": {"symbol": "€",    "rate_per_credit": 0.00928, "fx_to_usd": 0.9275},
-    "ARS": {"symbol": "AR$",  "rate_per_credit": 16.336,  "fx_to_usd": 1633.6},
-    "MXN": {"symbol": "MX$",  "rate_per_credit": 0.197,   "fx_to_usd": 19.7},
+    # symbol, fx_to_usd (local units per 1 USD) - static fallback values
+    "USD": {"symbol": "US$", "fx_to_usd": 1.0},
+    "BRL": {"symbol": "R$",  "fx_to_usd": 5.745},
+    "EUR": {"symbol": "€",   "fx_to_usd": 0.9275},
+    "ARS": {"symbol": "AR$", "fx_to_usd": 1633.6},
+    "MXN": {"symbol": "MX$", "fx_to_usd": 19.7},
 }
+_DECIMAL_COMMA = ("BRL", "ARS", "EUR")
 
 # locale -> default currency (pt-BR visitors see BRL, es-* see ARS, etc.)
 _LOCALE_DEFAULT = {"pt": "BRL", "es": "ARS"}
@@ -47,25 +40,36 @@ def _norm(code):
 
 
 def _fmt(value, code):
-    """Format a float with the right decimal separator for the currency."""
-    txt = f"{value:,.2f}"
-    if code in ("BRL", "ARS"):  # pt-br / es-ar style: comma as decimal separator
+    """Format an amount; sub-cent amounts keep 4 decimals so tiny per-call
+    prices never show up as 0.00."""
+    decimals = 2 if value == 0 or abs(value) >= 0.1 else 4
+    txt = f"{value:,.{decimals}f}"
+    if decimals > 2:
+        txt = txt.rstrip("0")
+        if len(txt.split(".")[1]) < 2:
+            txt += "0" * (2 - len(txt.split(".")[1]))
+    if code in _DECIMAL_COMMA:
         txt = txt.replace(",", "X").replace(".", ",").replace("X", ".")
     return f"{CURRENCIES[code]['symbol']} {txt}"
 
 
+def brl_to(amount_brl, code):
+    """Convert a BRL amount to `code` via USD cross rates."""
+    if code == "BRL":
+        return amount_brl
+    return amount_brl / CURRENCIES["BRL"]["fx_to_usd"] * CURRENCIES[code]["fx_to_usd"]
+
+
 def format_price(credits, currency="USD"):
-    """Price of `credits` credits in the given currency."""
+    """Price of `credits` credits (1 credit = R$ 0.01) in the given currency."""
     code = _norm(currency) or "USD"
-    return _fmt(credits * CURRENCIES[code]["rate_per_credit"], code)
+    return _fmt(brl_to(credits / 100.0, code), code)
 
 
 def format_price_from_brl(cents_brl, currency="USD"):
-    """Convert a BRL-cent amount (top-up packs / revenue stats) to `currency`."""
+    """Convert a BRL-cent amount (packs, revenue) to `currency` for display."""
     code = _norm(currency) or "USD"
-    usd_cents = cents_brl / CURRENCIES["BRL"]["fx_to_usd"]
-    local_units = (usd_cents / 100.0) * CURRENCIES[code]["fx_to_usd"]
-    return _fmt(local_units, code)
+    return _fmt(brl_to(cents_brl / 100.0, code), code)
 
 
 def detect_currency(request):
@@ -88,7 +92,7 @@ def detect_currency(request):
 
 def currency_options():
     """[(code, label), ...] for the currency selector."""
-    labels = {"USD": "USD $", "BRL": "BRL R$", "EUR": "EUR €", "ARS": "ARS", "MXN": "MXN"}
+    labels = {"USD": "USD US$", "BRL": "BRL R$", "EUR": "EUR €", "ARS": "ARS", "MXN": "MXN"}
     return [(c, labels.get(c, c)) for c in CURRENCIES]
 
 
@@ -128,7 +132,6 @@ def refresh_rates(force=False):
         def _bid(key):
             return float(data[key]["bid"])
 
-        # fx_to_usd = local units per 1 USD; rate_per_credit = 0.01 USD × fx
         new_fx = {
             "BRL": _bid("USDBRL"),
             "EUR": 1.0 / _bid("EURUSD"),
@@ -137,7 +140,6 @@ def refresh_rates(force=False):
         }
         for code, fx in new_fx.items():
             CURRENCIES[code]["fx_to_usd"] = round(fx, 6)
-            CURRENCIES[code]["rate_per_credit"] = round(0.01 * fx, 7)
         _fx_ts = time.time()
         _fx_last_ok = True
         log.info(

@@ -18,7 +18,7 @@ Think about how agents already buy things. They speak HTTP. They parse status co
 
 The economics work at micro-scale because the marginal cost of an agent call is near zero for the provider and near zero for the buyer:
 
-- **For the developer:** publish an endpoint, set a price in credits, collect 80% per successful call. Failed calls refund automatically, so you're only ever paid for work done.
+- **For the developer:** publish an endpoint, set a price in credits, collect 80% per successful call paid with purchased credits. Failed calls refund automatically, so you're only ever paid for work done.
 - **For the agent operator:** spend US$ 0.05 on a page extraction instead of building and maintaining a scraper. Pay for exactly what the task used.
 - **For the platform:** a 20% cut of metered flow, with discovery, auth and billing handled centrally.
 

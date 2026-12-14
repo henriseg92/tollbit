@@ -1,4 +1,6 @@
 /* Tollbit — brand: deep navy, cyan→blue gradient, lime/teal "pixel" accents */
+@font-face { font-family: "Outfit"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/static/fonts/outfit.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 400 600; font-display: swap; src: url("/static/fonts/jetbrains-mono.woff2") format("woff2"); }
 :root {
   --bg: #050a1c;
   --bg-2: #081130;
@@ -350,3 +352,28 @@ tr:hover td { background: rgba(25, 240, 255, .03); }
   .term pre { font-size: 12px; }
   .footer-inner { flex-direction: column; align-items: flex-start; }
 }
+
+/* ---------- additions: forms, notices, key box, legal pages ---------- */
+.notice { border: 1px solid rgba(25, 240, 255, .35); background: rgba(25, 240, 255, .06); border-radius: 12px; padding: 12px 16px; margin-bottom: 18px; font-size: 14.5px; }
+.notice.warn { border-color: rgba(255, 209, 102, .45); background: rgba(255, 209, 102, .07); }
+.notice.ok { border-color: rgba(182, 242, 74, .45); background: rgba(182, 242, 74, .07); }
+.check { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; color: var(--dim); margin-top: 16px; font-weight: 500; letter-spacing: 0; }
+.check input { width: 18px; height: 18px; margin-top: 2px; flex: none; accent-color: var(--sky); }
+.key-box { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.key-box .mono-key { flex: 1 1 260px; background: #070e2a; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.btn-sm { padding: 7px 14px; font-size: 13.5px; border-radius: 10px; }
+.stat .sub { font-size: 12px; color: var(--faint); margin-top: 2px; }
+.pack-card .bonus { color: var(--lime); font-size: 13px; font-weight: 600; min-height: 20px; }
+.prose { max-width: 780px; }
+.prose h2 { font-size: 20px; margin: 30px 0 10px; }
+.prose p, .prose li { color: #cdd6f5; font-size: 15px; margin-bottom: 10px; }
+.prose ul { padding-left: 22px; }
+.prose .updated { color: var(--faint); font-size: 13px; margin-bottom: 22px; }
+.inline-form { display: inline; }
+.linklike { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 0; }
+.error-page { text-align: center; padding: 80px 0 40px; }
+.error-page .code { font-size: 72px; font-weight: 700; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; line-height: 1; }
+.error-page p { color: var(--dim); margin: 14px 0 26px; }
+.param-list { list-style: none; display: grid; gap: 6px; margin: 6px 0 4px; font-size: 14px; }
+.param-list code { color: var(--cyan); }
+.table-wrap { overflow-x: auto; }

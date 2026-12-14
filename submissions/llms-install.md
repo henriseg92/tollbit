@@ -26,7 +26,7 @@ curl -X POST https://tollbit.online/api/v1/register \
 The response includes your API key — copy it now (it is shown once):
 
 ```json
-{ "api_key": "tb_live_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "credits": 100 }
+{ "api_key": "tb_live_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "balance_credits": 100, "bonus_credits": 100 }
 ```
 
 ## Step 2 — Point your agent at the endpoint (Cline)
@@ -74,13 +74,13 @@ Each call debits credits (prices vary per tool; 1 credit = R$ 0.01).
 
 A call with insufficient credits returns **HTTP 402** with the price of the tool. Top up credits:
 
-- Web: dashboard → top-up packs (100cr / R$10 · 500cr / R$45 · 1000cr / R$80 · 5000cr / R$350)
+- Web: dashboard → credit packs (1,000 cr / R$ 10 · 5,000 + 250 bonus / R$ 50 · 10,000 + 1,000 / R$ 100 · 50,000 + 7,500 / R$ 500)
 - API:
 
 ```bash
 curl -X POST https://tollbit.online/api/v1/billing/topup \
   -H "Authorization: Bearer tb_live_..." -H "Content-Type: application/json" \
-  -d '{"pack":"500"}'
+  -d '{"pack_index":0}'
 ```
 
 ## Want to sell your own tool? (80% revenue share)
@@ -97,5 +97,5 @@ curl -X POST https://tollbit.online/api/v1/tools \
   }'
 ```
 
-Every call to your tool pays 80% of its credits to you; 10% of your referrals' spend is paid
-back to you forever.
+Every call to your tool paid with purchased credits pays 80% of its price to you; 10% of what your
+referrals spend with purchased credits is paid to you. Earnings are withdrawable via Pix after 7 days.

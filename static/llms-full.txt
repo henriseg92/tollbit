@@ -10,14 +10,17 @@ Tollbit is a pay-per-call SaaS for AI agents: buy and sell tool calls with micro
 ## Economy
 
 - 1 credit = R$ 0.01 (one Brazilian centavo). Prices are expressed in credits.
-- Signup bonus: 100 free credits, granted automatically on registration.
-- Top-up packs (demo mode adds credits instantly; live mode uses Stripe checkout):
-  - pack 0: 100 credits for R$ 10.00
-  - pack 1: 500 credits for R$ 45.00
-  - pack 2: 1000 credits for R$ 80.00
-  - pack 3: 5000 credits for R$ 350.00
-- Publisher economics: the platform keeps a 20% fee on every call to a publisher tool; the publisher earns the remaining 80% in credits.
-- Referrals: you earn 10% of everything your referrals spend, credited automatically. Share your signup link: https://tollbit.online/signup?ref=YOUR_CODE
+- Signup bonus: 100 bonus credits, granted on registration. Bonus credits pay for calls only:
+  they never generate publisher or referral earnings and cannot be withdrawn.
+- Credit packs (sold at face value; bigger packs add bonus credits). Availability: `GET /api/v1/billing/packs`.
+  - pack 0: 1,000 credits for R$ 10.00
+  - pack 1: 5,000 credits + 250 bonus for R$ 50.00
+  - pack 2: 10,000 credits + 1,000 bonus for R$ 100.00
+  - pack 3: 50,000 credits + 7,500 bonus for R$ 500.00
+- Publishers: the platform keeps 20% of each call to a publisher tool paid with purchased credits; the
+  publisher keeps the remaining 80% (the fee is rounded down). Own calls generate no earnings.
+- Referrals: 10% of what your referrals spend with purchased credits. Link: https://tollbit.online/signup?ref=YOUR_CODE
+- Withdrawals: earnings are withdrawable via Pix after a 7-day hold; minimum 2,000 credits (R$ 20.00).
 
 ## Authentication
 
@@ -25,7 +28,9 @@ All authenticated endpoints accept:
 
     Authorization: Bearer ***
 
-API keys start with `tb_live_`. They are returned once at registration and always visible at `GET /api/v1/me`. Treat keys like passwords; they grant full billing access.
+API keys start with `tb_live_`. The full key is returned only once (at registration and by
+`POST /api/v1/keys/rotate`); Tollbit stores only a hash. `GET /api/v1/me` shows a short hint.
+Treat keys like passwords: they grant full billing access.
 
 ## Example 1 — register (signup) and get an API key
 
@@ -39,14 +44,16 @@ Response (HTTP 200):
 
     {
       "api_key": "tb_live_9f2c...",
-      "referral_code": "XK2A9B",
+      "api_key_note": "Store this key now: it is shown only once. Rotate it with POST /api/v1/keys/rotate.",
+      "referral_code": "XK2A9BQ4",
       "balance_credits": 100,
       "bonus_credits": 100,
-      "docs": "/llms.txt",
-      "mcp_endpoint": "/mcp"
+      "credit_value": "1 credit = BRL 0.01",
+      "docs": "https://tollbit.online/llms.txt",
+      "mcp_endpoint": "https://tollbit.online/mcp"
     }
 
-Errors: 400 for invalid email or password shorter than 8 characters; 409 if the email is already registered.
+Errors: 400 for an invalid email or a password outside 8–256 characters; 409 if the email is already registered; 429 when too many accounts are created from one network.
 
 ## Example 2 — list the tools in the marketplace
 
@@ -57,10 +64,11 @@ Response (HTTP 200), abridged:
 
     {
       "tools": [
-        {"slug": "weather.now", "name": "Weather Now", "description": "Current weather for a city", "category": "weather", "price_credits": 5, "kind": "builtin", "call_count": 42},
+        {"slug": "weather.now", "name": "Weather Now", "description": "Current weather for any city (free open-meteo API, no key).", "category": "builtin", "price_credits": 5, "kind": "builtin", "call_count": 42},
         {"slug": "my-publisher-tool", "name": "My Tool", "description": "Custom HTTP endpoint", "category": "general", "price_credits": 10, "kind": "publisher", "call_count": 7}
       ],
-      "note": "call via POST /api/v1/tools/{slug}/call with {'params': {...}}; publisher tools keep 20% platform fee"
+      "credit_value": "1 credit = BRL 0.01",
+      "note": "call via POST /api/v1/tools/{slug}/call with {'params': {...}}; publisher tools carry a 20% platform fee"
     }
 
 Errors: 401 if the API key is missing or invalid.
@@ -78,34 +86,39 @@ Response (HTTP 200) when the call succeeds and credits are sufficient:
       "request_id": "6b1c0f3e-...",
       "tool": "weather.now",
       "cost_credits": 5,
-      "result": {"status": 200, "data": {"temperature_c": 21.0, "conditions": "partly cloudy"}, "latency_ms": 412}
+      "result": {"city": "São Paulo", "country": "Brasil", "temperature": 21.0, "wind_speed_kmh": 9.4, "weather_code": 2, "observed_at": "2026-12-14T15:00"}
     }
 
 If your balance is insufficient, you get HTTP 402 (x402-style payment required):
 
     {
       "error": "payment_required",
-      "message": "This tool costs 5 credits. Your balance: 2.",
+      "message": "This tool costs 5 credits (R$ 0.05). Your balance: 2 credits.",
       "x402": {
         "version": "1",
         "amount_credits": 5,
+        "credit_value": "1 credit = BRL 0.01",
         "currency": "BRL-CREDIT",
         "pay_to": "/api/v1/billing/topup",
-        "instructions": "POST /api/v1/billing/topup with a pack, then call the tool again.",
-        "topup_packs": [ ... ]
+        "payments_available": true,
+        "instructions": "POST /api/v1/billing/topup with a pack_index, then call the tool again.",
+        "topup_packs": [{"pack_index": 0, "credits": 1000, "bonus_credits": 0, "price_brl": 10.0}, ...]
       }
     }
 
 Other responses: 404 tool not found; 422 execution failed (failed calls are refunded automatically).
 
-## Example 4 — top up credits (demo mode)
+## Example 4 — buy credits
+
+    curl -s https://tollbit.online/api/v1/billing/packs
 
     curl -s -X POST https://tollbit.online/api/v1/billing/topup \
       -H "Authorization: Bearer ***" \
       -H "Content-Type: application/json" \
       -d '{"pack_index": 1}'
 
-In demo mode (no `STRIPE_SECRET_KEY` set) credits are added instantly and the new balance is returned. In live mode the response contains a Stripe `checkout_url`; poll `GET /api/v1/billing/status/{topup_id}` until it is confirmed.
+While card/Pix checkout is not open, `payments_available` is false and the top-up endpoint answers
+HTTP 503; every new account still has its 100 bonus credits to use.
 
 ## Example 5 — publish your own tool (sell a tool)
 
@@ -123,7 +136,10 @@ In demo mode (no `STRIPE_SECRET_KEY` set) credits are added instantly and the ne
         "body_template": "{\"url\": \"{{url}}\"}"
       }'
 
-The tool becomes callable via `POST /api/v1/tools/my-pdf-summarizer/call`. Publisher tools proxy your endpoint (with SSRF protection against private/loopback hosts) and carry the 20% platform fee.
+The tool becomes callable via `POST /api/v1/tools/my-pdf-summarizer/call`. `{{param}}` placeholders in
+`body_template` are filled with the caller's params (JSON-escaped). Publisher tools proxy your endpoint
+(public HTTPS/HTTP hosts only: private, loopback and link-local addresses are blocked on every redirect)
+and carry the 20% platform fee. Limits: price 1–10,000 credits, 20 new tools per day per account.
 
 ## MCP endpoint
 
@@ -136,13 +152,15 @@ Tollbit speaks MCP (Model Context Protocol) over JSON-RPC 2.0, so it plugs direc
 
 ## Other endpoints
 
-- `GET /api/v1/me` — balance, api_key, referral_code, call/spend totals.
+- `GET /api/v1/me` — balance, bonus, withdrawable credits, api_key_hint, referral_code, totals.
+- `POST /api/v1/keys/rotate` — issue a new API key (the previous one stops working).
 - `GET /api/v1/ledger` — full credit history (deltas, kinds, notes).
 - `GET /api/v1/usage?days=30` — per-day aggregated calls and credits.
-- `GET /api/v1/referrals` — your referral code, 10% share, referred users.
+- `GET /api/v1/referrals` — your referral code, 10% share, referred users (masked e-mails) and earnings.
+- `POST /api/v1/withdrawals` — `{"credits": 2000, "method": "pix", "pix_key": "..."}`; `GET /api/v1/withdrawals` lists them.
 
 ## Rate limits and reliability
 
-- No hard rate limits; calls execute synchronously with a 30s upstream timeout for publisher tools.
+- Sign-up and login are rate limited per network; tool calls execute synchronously with a 30s upstream timeout for publisher tools and a 2 MiB response cap.
 - Failed tool executions are refunded automatically.
 - All credits and call history are persisted and auditable via `/api/v1/ledger`.

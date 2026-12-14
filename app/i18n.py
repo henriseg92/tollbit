@@ -237,6 +237,12 @@ DICTS = {
 }
 
 
+# app pages + overrides live in app/i18n_extra.py
+from app.i18n_extra import EXTRA as _EXTRA
+for _loc, _strings in _EXTRA.items():
+    DICTS[_loc].update(_strings)
+
+
 def normalize(code):
     """'pt-BR' -> 'pt'; invalid/unknown -> None."""
     if not code:

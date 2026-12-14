@@ -29,10 +29,10 @@ What it does:
 - 7 built-in tools out of the box: time.now, text.stats, hash.text, url.fetch,
   wiki.search, currency.convert, weather.now.
 - Publish your own tools (slug, name, description, price in credits, HTTP endpoint) via
-  REST or MCP and start earning: 80% of every call's credits goes to the publisher,
+  REST or MCP and start earning: 80% of every call paid with purchased credits goes to the publisher,
   20% platform fee.
-- Referral rewards: 10% of your referred users' spend, forever.
-- 100 free credits on signup.
+- Referral rewards: 10% of what your referred users spend with purchased credits.
+- 100 bonus credits on signup.
 
 How agents connect:
 - MCP: POST https://tollbit.online/mcp with Authorization: Bearer <api_key>

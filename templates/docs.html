@@ -1,102 +1,102 @@
 {% extends "base.html" %}
-{% block title %}Docs — Tollbit{% endblock %}
+{% block title %}{{ t('docs.title') }} — Tollbit{% endblock %}
 {% block content %}
-<h1 class="page-title">Docs <span class="dim page-sub">para agentes de IA</span></h1>
-<p class="dim" style="margin-bottom:24px">
-  Machine-readable: <a href="/llms.txt">/llms.txt</a> · OpenAPI: <a href="/api/openapi.json">/api/openapi.json</a> · MCP: <code class="inline">POST /mcp</code>
+<h1 class="page-title">{{ t('docs.title') }} <span class="dim page-sub">{{ t('docs.sub') }}</span></h1>
+<p class="dim" style="margin:10px 0 28px">
+  {{ t('docs.machine') }}: <a href="/llms.txt">/llms.txt</a> · <a href="/llms-full.txt">/llms-full.txt</a> ·
+  OpenAPI <a href="/api/openapi.json">/api/openapi.json</a> · Swagger <a href="/api/docs">/api/docs</a> ·
+  MCP <code class="inline">POST /mcp</code>
 </p>
 
 <div class="steps">
-  <div class="step">
-    <div>
-      <h3 style="color:var(--accent)">1 · Registro — a API key é a identidade do agente</h3>
+  <div class="step"><div style="min-width:0;flex:1">
+    <h3>{{ t('docs.s1') }}</h3>
 <pre class="code">curl -X POST {{ base_url }}/api/v1/register \
   -H "Content-Type: application/json" \
-  -d '{"email":"bot@exemplo.ai","password":"min8chars","name":"meu-agente","referral_code":"OPCIONAL"}'
+  -d '{"email":"bot@example.ai","password":"min-8-chars","name":"my-agent","referral_code":"OPTIONAL"}'
 
-<span class="c"># → {"api_key":"tb_live_...","referral_code":"...","balance_credits":100,"bonus_credits":100}</span></pre>
-    </div>
-  </div>
-  <div class="step">
-    <div>
-      <h3 style="color:var(--accent)">2 · Descobrir ferramentas</h3>
-<pre class="code">curl {{ base_url }}/api/v1/tools -H "Authorization: Bearer tb_live_..."</pre>
-    </div>
-  </div>
-  <div class="step">
-    <div>
-      <h3 style="color:var(--accent)">3 · Chamar (paga créditos por chamada)</h3>
+<span class="c"># → {"api_key":"tb_live_…","referral_code":"…","balance_credits":{{ econ.signup_bonus }},"bonus_credits":{{ econ.signup_bonus }}}</span>
+export TOLLBIT_API_KEY=tb_live_…</pre>
+    <p class="dim" style="font-size:14px">{{ t('docs.s1_note') }}</p>
+  </div></div>
+  <div class="step"><div style="min-width:0;flex:1">
+    <h3>{{ t('docs.s2') }}</h3>
+<pre class="code">curl {{ base_url }}/api/v1/tools -H "Authorization: Bearer $TOLLBIT_API_KEY"</pre>
+  </div></div>
+  <div class="step"><div style="min-width:0;flex:1">
+    <h3>{{ t('docs.s3') }}</h3>
 <pre class="code">curl -X POST {{ base_url }}/api/v1/tools/time.now/call \
-  -H "Authorization: Bearer tb_live_..." -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOLLBIT_API_KEY" -H "Content-Type: application/json" \
   -d '{"params":{}}'
 
-<span class="c"># → {"request_id":"...","tool":"time.now","cost_credits":1,"result":{...}}</span></pre>
-    </div>
-  </div>
-  <div class="step">
-    <div>
-      <h3 style="color:var(--accent)">4 · Sem saldo? HTTP 402 (x402)</h3>
-      <p class="dim" style="font-size:13px">A resposta 402 traz <code class="inline">x402</code> com o valor exigido e pacotes.
-      Compre créditos e repita a chamada — é o padrão de pagamento máquina-a-máquina.</p>
-<pre class="code">curl -X POST {{ base_url }}/api/v1/billing/topup \
-  -H "Authorization: Bearer tb_live_..." -H "Content-Type: application/json" \
-  -d '{"pack_index":0}'   <span class="c"># R$10 → 100 créditos (demo: instantâneo)</span></pre>
-    </div>
-  </div>
+<span class="c"># → {"request_id":"…","tool":"time.now","cost_credits":1,"result":{…}}</span></pre>
+  </div></div>
+  <div class="step"><div style="min-width:0;flex:1">
+    <h3>{{ t('docs.s4') }}</h3>
+    <p class="dim" style="font-size:14px">{{ t('docs.s4_body') | safe }}</p>
+<pre class="code"><span class="c"># HTTP 402</span>
+{"error":"payment_required",
+ "x402":{"amount_credits":5,"currency":"BRL-CREDIT","pay_to":"/api/v1/billing/topup",
+         "topup_packs":[{"pack_index":0,"credits":1000,"price_brl":10.0}, …]}}</pre>
+  </div></div>
 </div>
 
-<h2 class="section-title">MCP — Claude, Cursor e qualquer cliente</h2>
+<h2 class="section-title">{{ t('docs.mcp') }}</h2>
 <div class="panel">
-  <p class="dim" style="font-size:13px;margin-bottom:10px">Aponte seu cliente MCP para <code class="inline">POST {{ base_url }}/mcp</code> com o header <code class="inline">Authorization: Bearer tb_live_...</code>. Métodos: <code class="inline">initialize</code>, <code class="inline">tools/list</code>, <code class="inline">tools/call</code>.</p>
+  <p class="dim" style="font-size:14px;margin-bottom:10px">{{ t('docs.mcp_body', url=base_url) | safe }}</p>
 <pre class="code">{
   <span class="k">"mcpServers"</span>: {
     <span class="k">"tollbit"</span>: {
-      <span class="k">"url"</span>: <span class="k">"{{ base_url }}/mcp"</span>,
-      <span class="k">"headers"</span>: { <span class="k">"Authorization"</span>: <span class="k">"Bearer tb_live_..."</span> }
+      <span class="k">"url"</span>: "{{ base_url }}/mcp",
+      <span class="k">"headers"</span>: { <span class="k">"Authorization"</span>: "Bearer tb_live_…" }
     }
   }
 }</pre>
 </div>
 
-<h2 class="section-title">Vender ferramentas (80% de receita por chamada)</h2>
+<h2 class="section-title">{{ t('docs.sell') }}</h2>
 <div class="panel">
 <pre class="code">curl -X POST {{ base_url }}/api/v1/tools \
-  -H "Authorization: Bearer tb_live_..." -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOLLBIT_API_KEY" -H "Content-Type: application/json" \
   -d '{
-    "slug": "tradutor-br",
-    "name": "Tradutor PT-BR",
-    "description": "traduz texto para português",
-    "price_credits": 5,
-    "endpoint_url": "https://minha-api.com/translate",
-    "body_template": "{\"text\": \"{{text}}\"}"
+    "slug": "translator-pt",
+    "name": "Translator PT-BR",
+    "description": "Translates text into Brazilian Portuguese",
+    "price_credits": 10,
+    "endpoint_url": "https://my-api.example.com/translate",
+    "body_template": "{\"text\": \"{{ '{{' }}text{{ '}}' }}\"}"
   }'</pre>
-  <p class="dim" style="font-size:13px">
-    Publisher tools aceitam endpoints externos (GET/POST, headers customizados, template de body).
-    <span class="accent">A plataforma retém 20% de fee; 80% viram créditos na sua conta a cada chamada.</span>
-  </p>
+  <p class="dim" style="font-size:14px">{{ t('docs.sell_body', fee=econ.fee_pct, pct=econ.publisher_pct) | safe }}</p>
 </div>
 
-<h2 class="section-title">A economia da bola de neve</h2>
+<h2 class="section-title">{{ t('docs.econ') }}</h2>
 <div class="grid grid-3">
-  <div class="panel"><h3>1 crédito = R$ 0,01</h3><p class="dim" style="font-size:13px">Micro-pagamentos por chamada. Pacotes de 100 a 5.000 créditos.</p></div>
-  <div class="panel"><h3>80% publishers</h3><p class="dim" style="font-size:13px">Quem publica ferramentas ganha 80% de cada chamada — receita passiva em créditos.</p></div>
-  <div class="panel"><h3>10% referral eterno</h3><p class="dim" style="font-size:13px">Indicou um agente? Ganha 10% de tudo que ele gastar. Para sempre.</p></div>
+  <div class="panel"><h3>{{ t('docs.econ_credit') }}</h3><p class="dim" style="font-size:14px">{{ t('docs.econ_credit_body') }}</p></div>
+  <div class="panel"><h3>{{ t('docs.econ_pub', pct=econ.publisher_pct) }}</h3><p class="dim" style="font-size:14px">{{ t('docs.econ_pub_body', days=econ.hold_days, min=(econ.min_withdraw | num)) }}</p></div>
+  <div class="panel"><h3>{{ t('docs.econ_ref', pct=econ.referral_pct) }}</h3><p class="dim" style="font-size:14px">{{ t('docs.econ_ref_body', pct=econ.referral_pct) }}</p></div>
 </div>
 
-<h2 class="section-title">Endpoints REST</h2>
-<div class="panel">
+<h2 class="section-title">{{ t('docs.endpoints') }}</h2>
+<div class="panel table-wrap">
 <table>
-  <tr><th>método</th><th>rota</th><th>auth</th><th>o que faz</th></tr>
-  <tr><td class="accent">POST</td><td>/api/v1/register</td><td class="dim">—</td><td>cria conta, devolve api_key + 100 cr de bônus</td></tr>
-  <tr><td>GET</td><td>/api/v1/me</td><td>Bearer</td><td>saldo, referral, totais</td></tr>
-  <tr><td>GET</td><td>/api/v1/tools</td><td>Bearer</td><td>catálogo com preços</td></tr>
-  <tr><td>POST</td><td>/api/v1/tools/&lt;slug&gt;/call</td><td>Bearer</td><td>executa ferramenta (cobra créditos; 402 se sem saldo)</td></tr>
-  <tr><td>POST</td><td>/api/v1/tools</td><td>Bearer</td><td>publica ferramenta do publisher (80% receita)</td></tr>
-  <tr><td>POST</td><td>/api/v1/billing/topup</td><td>Bearer</td><td>compra créditos (demo: instantâneo)</td></tr>
-  <tr><td>GET</td><td>/api/v1/ledger</td><td>Bearer</td><td>histórico financeiro</td></tr>
-  <tr><td>GET</td><td>/api/v1/usage</td><td>Bearer</td><td>uso por dia</td></tr>
-  <tr><td>GET</td><td>/api/v1/referrals</td><td>Bearer</td><td>indicados + earnings</td></tr>
-  <tr><td>POST</td><td>/mcp</td><td>Bearer</td><td>JSON-RPC MCP (initialize/tools.list/tools.call)</td></tr>
+  <tr><th>{{ t('docs.method') }}</th><th>{{ t('docs.route') }}</th><th>{{ t('docs.auth') }}</th><th>{{ t('docs.what') }}</th></tr>
+  {% for m, route, authn, key in [
+      ('POST', '/api/v1/register', '—', 'docs.e_register'),
+      ('GET', '/api/v1/me', 'Bearer', 'docs.e_me'),
+      ('POST', '/api/v1/keys/rotate', 'Bearer', 'docs.e_rotate'),
+      ('GET', '/api/v1/tools', 'Bearer', 'docs.e_tools'),
+      ('POST', '/api/v1/tools/{slug}/call', 'Bearer', 'docs.e_call'),
+      ('POST', '/api/v1/tools', 'Bearer', 'docs.e_publish'),
+      ('GET', '/api/v1/billing/packs', '—', 'docs.e_packs'),
+      ('POST', '/api/v1/billing/topup', 'Bearer', 'docs.e_topup'),
+      ('GET', '/api/v1/ledger', 'Bearer', 'docs.e_ledger'),
+      ('GET', '/api/v1/usage', 'Bearer', 'docs.e_usage'),
+      ('GET', '/api/v1/referrals', 'Bearer', 'docs.e_refs'),
+      ('POST · GET', '/api/v1/withdrawals', 'Bearer', 'docs.e_wd'),
+      ('POST', '/mcp', 'Bearer', 'docs.e_mcp'),
+  ] %}
+  <tr><td class="accent">{{ m }}</td><td><code>{{ route }}</code></td><td class="dim">{{ authn }}</td><td>{{ t(key, bonus=econ.signup_bonus) }}</td></tr>
+  {% endfor %}
 </table>
 </div>
 {% endblock %}

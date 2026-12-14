@@ -1,81 +1,76 @@
 {% extends "base.html" %}
-{% block title %}Dashboard — Tollbit{% endblock %}
+{% block title %}{{ t('dash.title') }} — Tollbit{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block content %}
-<div class="row-between" style="margin-bottom:22px">
-  <h1 class="page-title">Dashboard <span class="dim page-sub">{{ user.email }}</span></h1>
+<h1 class="page-title">{{ t('dash.title') }} <span class="dim page-sub">{{ user.email }}</span></h1>
+
+{% if welcome %}<div class="notice ok" style="margin-top:16px">{{ t('dash.welcome', bonus=econ.signup_bonus) }}</div>{% endif %}
+
+<div class="stats-strip">
+  <div class="stat">
+    <div class="num">{{ user.balance_credits | num }}</div>
+    <div class="lbl">{{ t('dash.balance') }}</div>
+    <div class="sub">{{ fmt_brl(user.balance_credits) }}{% if user.bonus_credits %} · {{ t('dash.of_which_bonus', n=(user.bonus_credits | num)) }}{% endif %}</div>
+  </div>
+  <div class="stat"><div class="num">{{ user.total_spent_credits | num }}</div><div class="lbl">{{ t('dash.spent') }}</div><div class="sub">{{ fmt_brl(user.total_spent_credits) }}</div></div>
+  <div class="stat"><div class="num">{{ user.total_earned_credits | num }}</div><div class="lbl">{{ t('dash.earned') }}</div><div class="sub">{{ fmt_brl(user.total_earned_credits) }}</div></div>
+  <div class="stat"><a href="/withdrawals" style="color:inherit;text-decoration:none"><div class="num">{{ withdrawable | num }}</div><div class="lbl">{{ t('dash.withdrawable') }} →</div><div class="sub">{{ fmt_brl(withdrawable) }}</div></a></div>
 </div>
 
-<div class="grid grid-2">
-  <div class="panel">
-    <h3>sua API key</h3>
-    <p class="mono-key" id="apikey">{{ user.api_key }}</p>
-    <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap">
-      <button class="btn btn-ghost" onclick="copyText(document.getElementById('apikey').textContent, this)">copiar</button>
-      <a class="btn btn-ghost" href="/docs">docs p/ agentes</a>
-    </div>
-    <p class="dim" style="font-size:12px;margin-top:10px">
-      Use como <code class="inline">Authorization: Bearer &lt;key&gt;</code> em /api/v1/* e /mcp.
-      Nunca exponha a chave pública.
-    </p>
+<div class="panel">
+  <h3>{{ t('dash.api_key') }}</h3>
+  <div class="key-box">
+    <p class="mono-key" id="apikey">{% if user.api_key_hint %}{{ user.api_key_hint }}{% else %}{{ t('dash.api_key_none') }}{% endif %}</p>
+    <button class="btn btn-ghost btn-sm" id="copykey" style="display:none" onclick="copyText(document.getElementById('apikey').textContent, this)">{{ t('dash.copy') }}</button>
+    <button class="btn btn-primary btn-sm" onclick="rotateKey(this)">{{ t('dash.api_key_new') }}</button>
+    <a class="btn btn-ghost btn-sm" href="/docs">{{ t('dash.docs') }}</a>
   </div>
-
-  <div class="panel">
-    <h3>resumo</h3>
-    <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">
-      <div class="stat"><div class="num">{{ user.total_spent_credits }}</div><div class="lbl">gasto (cr)</div></div>
-      <div class="stat"><div class="num">{{ user.total_earned_credits }}</div><div class="lbl">ganho (cr)</div></div>
-    </div>
-    <p class="dim" style="font-size:12px;margin-top:8px">
-      ganho = referral (10%) + vendas de ferramentas publicadas (80%)
-    </p>
-  </div>
+  <p id="keynote" class="notice warn" style="display:none;margin:12px 0 0">{{ t('dash.api_key_shown_once') }}</p>
+  <p class="dim" style="font-size:13px;margin-top:10px">{{ t('dash.api_key_help') | safe }}</p>
 </div>
 
-<h2 class="section-title">comprar créditos</h2>
+<h2 class="section-title">{{ t('dash.buy') }}</h2>
 <div class="grid grid-4">
   {% for pack in packs %}
   <div class="panel pack-card">
-    <div class="credits">{{ pack.credits }}</div>
-    <div class="dim" style="font-size:12px">créditos</div>
+    <div class="credits">{{ pack.credits | num }}</div>
+    <div class="dim" style="font-size:12.5px">{{ t('dash.credits') }}</div>
+    <div class="bonus">{% if pack.bonus %}{{ t('landing.bonus', n=(pack.bonus | num)) }}{% endif %}</div>
     <div class="price">{{ fmt_price_brl(pack.price_cents) }}</div>
-    {% if payments_enabled %}<button class="btn btn-primary" onclick="buyPack({{ loop.index0 }}, this)">Comprar</button>
-    {% else %}<button class="btn btn-ghost" disabled style="cursor:default">em breve</button>{% endif %}
+    {% if payments_enabled %}<button class="btn btn-primary" onclick="buyPack({{ loop.index0 }}, this)">{{ t('dash.buy_btn') }}</button>
+    {% else %}<button class="btn btn-ghost" disabled style="cursor:default">{{ t('dash.soon') }}</button>{% endif %}
   </div>
   {% endfor %}
 </div>
-{% if payments_enabled %}
-<p class="note" style="margin-bottom:18px">modo demo: créditos caem na hora, sem cobrança.</p>
-{% else %}
-<p class="note" style="margin-bottom:18px">{{ t('landing.payments_soon') }}</p>
-{% endif %}
+<p class="note" style="margin-bottom:18px">{% if payments_enabled %}{{ t('dash.demo_note') }}{% else %}{{ t('landing.payments_soon', bonus=econ.signup_bonus) }}{% endif %}</p>
 
 <div class="grid grid-2">
   <div class="panel">
-    <h3>uso (últimos dias)</h3>
+    <h3>{{ t('dash.usage') }}</h3>
     {% if usage %}
       {% set max_calls = usage | map(attribute='calls') | max %}
       {% for row in usage %}
       <div class="bar-row">
-        <span class="dim">{{ row.day }}</span>
+        <span class="dim">{{ row.day[5:] }}</span>
         <div class="bar-track"><div class="bar-fill" style="width: {{ (row.calls / max_calls * 100) if max_calls else 0 }}%"></div></div>
-        <span>{{ row.calls }}·{{ row.credits }}cr</span>
+        <span>{{ row.calls }} · {{ row.credits or 0 }} cr</span>
       </div>
       {% endfor %}
     {% else %}
-      <p class="dim" style="font-size:13px">nenhuma chamada ainda — teste no marketplace.</p>
+      <p class="dim" style="font-size:14px">{{ t('dash.usage_empty') }}</p>
     {% endif %}
   </div>
 
   <div class="panel">
-    <h3>ledger</h3>
-    <div style="max-height:280px;overflow-y:auto">
+    <h3>{{ t('dash.ledger') }}</h3>
+    <div style="max-height:300px;overflow-y:auto" class="table-wrap">
     <table>
-      <tr><th>quando</th><th>tipo</th><th>delta</th></tr>
+      <tr><th>{{ t('dash.when') }}</th><th>{{ t('dash.type') }}</th><th style="text-align:right">{{ t('dash.amount') }}</th></tr>
       {% for row in ledger %}
       <tr>
-        <td class="dim">{{ row.created_at[:16] }}</td>
-        <td>{{ row.kind }}{% if row.note %} <span class="dim">· {{ row.note[:30] }}</span>{% endif %}</td>
-        <td class="{{ 'pos' if row.delta > 0 else 'neg' }}">{{ '+' if row.delta > 0 }}{{ row.delta }}</td>
+        <td class="dim">{{ row.created_at[:10] }} {{ row.created_at[11:16] }}</td>
+        <td>{{ t('kind.' ~ row.kind) }}</td>
+        <td style="text-align:right" class="{{ 'pos' if row.delta > 0 else ('neg' if row.delta < 0 else 'dim') }}">{{ '+' if row.delta > 0 }}{{ row.delta | num }}</td>
       </tr>
       {% endfor %}
     </table>
@@ -83,56 +78,75 @@
   </div>
 </div>
 
-<h2 class="section-title">referral — 10% pra sempre (a bola de neve)</h2>
+<h2 class="section-title">{{ t('dash.referral', pct=econ.referral_pct) }}</h2>
 <div class="panel">
-  <p style="font-size:13px;margin-bottom:10px">
-    Seu código: <code class="inline">{{ user.referral_code }}</code>
-    <button class="btn btn-ghost" style="margin-left:8px;padding:3px 10px;font-size:12px"
-            onclick="copyText('{{ user.referral_code }}', this)">copiar</button>
-  </p>
-  <p class="dim" style="font-size:13px;margin-bottom:14px">
-    Link: <code class="inline">{{ base_url }}/signup?ref={{ user.referral_code }}</code> —
-    você ganha 10% de TUDO que seus indicados gastarem, automaticamente a cada chamada deles.
-  </p>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:12px">
+    <div>
+      <label style="margin-top:0">{{ t('dash.ref_code') }}</label>
+      <div class="key-box"><code class="inline" style="font-size:15px">{{ user.referral_code }}</code></div>
+    </div>
+    <div style="grid-column: span 2">
+      <label style="margin-top:0">{{ t('dash.ref_link') }}</label>
+      <div class="key-box">
+        <span class="mono-key" id="reflink">{{ base_url }}/signup?ref={{ user.referral_code }}</span>
+        <button class="btn btn-ghost btn-sm" onclick="copyText(document.getElementById('reflink').textContent, this)">{{ t('dash.copy') }}</button>
+      </div>
+    </div>
+  </div>
+  <p class="dim" style="font-size:14px;margin-bottom:14px">{{ t('dash.ref_help', pct=econ.referral_pct) }}
+    <strong style="color:var(--text)">{{ t('dash.ref_earned') }}: {{ referral_earned | num }} cr ({{ fmt_brl(referral_earned) }})</strong></p>
   {% if referred %}
-  <table>
-    <tr><th>indicado</th><th>gasto total (cr)</th><th>desde</th></tr>
+  <div class="table-wrap"><table>
+    <tr><th>{{ t('dash.ref_who') }}</th><th>{{ t('dash.ref_spent') }}</th><th>{{ t('dash.ref_since') }}</th></tr>
     {% for r in referred %}
-    <tr>
-      <td>{{ r.email }}</td>
-      <td class="accent">{{ r.total_spent_credits }}</td>
-      <td class="dim">{{ r.created_at[:10] }}</td>
-    </tr>
+    <tr><td>{{ r.email }}</td><td>{{ r.total_spent_credits | num }}</td><td class="dim">{{ r.created_at[:10] }}</td></tr>
     {% endfor %}
-  </table>
+  </table></div>
   {% else %}
-  <p class="dim" style="font-size:13px">Nenhum indicado ainda — compartilhe seu link.</p>
+  <p class="dim" style="font-size:14px">{{ t('dash.ref_empty') }}</p>
   {% endif %}
 </div>
 
-<h2 class="section-title">minhas ferramentas publicadas (você ganha 80%)</h2>
+<h2 class="section-title">{{ t('dash.my_tools') }}</h2>
+<p class="dim" style="font-size:14px;margin:-6px 0 12px">{{ t('dash.my_tools_help', pct=econ.publisher_pct) }}</p>
 {% if my_tools %}
 <div class="grid grid-2">
-  {% for t in my_tools %}
+  {% for tl in my_tools %}
   <div class="tool-card">
-    <span class="slug">{{ t.slug }}</span>
-    <span class="desc">{{ t.description or t.name }}</span>
+    <span class="slug">{{ tl.slug }}</span>
+    <span class="desc">{{ tl.description or tl.name }}</span>
     <div class="meta">
-      <span class="price-tag">{{ t.price_credits }} cr/chamada</span>
-      <span class="dim">{{ t.call_count }} chamadas · +{{ t.revenue_credits }} cr</span>
+      <span class="price-tag">{{ tl.price_credits | num }} cr {{ t('dash.per_call') }}</span>
+      <span class="dim">{{ tl.call_count | num }} {{ t('dash.calls') }}</span>
     </div>
-    <a href="/tools/{{ t.slug }}" style="font-size:12.5px">ver página →</a>
+    <a href="/tools/{{ tl.slug }}" style="font-size:13px">{{ t('dash.view') }}</a>
   </div>
   {% endfor %}
 </div>
 {% else %}
 <div class="panel">
-  <p class="dim" style="font-size:13px">Nenhuma ferramenta publicada. Publique a sua via API:</p>
+  <p class="dim" style="font-size:14px">{{ t('dash.publish_help') }}</p>
 <pre class="code">curl -X POST {{ base_url }}/api/v1/tools \
-  -H "Authorization: Bearer {{ user.api_key }}" \
+  -H "Authorization: Bearer $TOLLBIT_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"slug":"minha-tool","name":"Minha Tool","price_credits":5,
-      "endpoint_url":"https://api.exemplo.com/run","description":"faz X"}'</pre>
+  -d '{"slug":"my-tool","name":"My Tool","price_credits":10,
+       "endpoint_url":"https://api.example.com/run","description":"Does X"}'</pre>
 </div>
 {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function rotateKey(btn) {
+  if (!confirm({{ t('dash.api_key_confirm') | tojson }})) return;
+  btn.disabled = true;
+  const res = await tbPost("/api/v1/keys/rotate");
+  btn.disabled = false;
+  if (!res.ok) { alert("HTTP " + res.status); return; }
+  const data = await res.json();
+  document.getElementById("apikey").textContent = data.api_key;
+  document.getElementById("copykey").style.display = "";
+  document.getElementById("keynote").style.display = "";
+}
+</script>
 {% endblock %}

@@ -1,33 +1,66 @@
-"""Tollbit withdrawals — publishers/agents cash out their credits.
+"""Tollbit withdrawals: publishers and referrers cash out what they earned.
 
-Economics: 1 credit = R$ 0.01 (CREDITS_PER_BRL=100 in app/config.py).
-Minimum withdrawal: 2000 credits = R$ 20.
+Economics (app/config.py): 1 credit = R$ 0.01, minimum MIN_WITHDRAW_CREDITS.
+Only earnings older than EARNINGS_HOLD_DAYS are withdrawable; signup bonus,
+pack bonus and topped-up credits can only be spent on calls.
 
-v1 flow (Pix manual):
-  user requests -> credits debited atomically -> withdrawal 'pending'
-  -> admin transfers via their bank app -> POST /admin/withdrawals/{id}/mark-paid
-  -> if rejected, credits are refunded automatically.
-
-Automation hooks: `PIX_GATEWAY` / STRIPE_CONNECT env placeholders below —
-when a gateway is plugged in, the admin actions become gateway calls.
+Flow (Pix, manual): the user requests -> credits are debited atomically ->
+withdrawal 'pending' -> the admin pays it from the bank app ->
+POST /api/v1/admin/withdrawals/{id}/mark-paid. A rejection refunds the credits.
 """
-import os
+import re
 from fastapi import APIRouter, Request, HTTPException
 from pydantic import BaseModel
 from typing import Optional
 
-from app import security
+from app import auth
 from app import billing
+from app.config import MIN_WITHDRAW_CREDITS, brl
 from app.db import db, execute, query, one, now
 
 router = APIRouter()
 
-SESSION_COOKIE = "tollbit_session"  # keep in sync with app.main.SESSION_COOKIE
-MIN_WITHDRAW_CREDITS = 2000          # R$ 20,00 (1 credit = R$ 0.01)
+# Pix key formats: CPF, CNPJ, e-mail, phone (+55...), random key (EVP/UUID)
+_PIX_PATTERNS = (
+    re.compile(r"^\d{11}$"),                                   # CPF (digits only)
+    re.compile(r"^\d{14}$"),                                   # CNPJ (digits only)
+    re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$"),           # e-mail
+    re.compile(r"^\+55[1-9]{2}(9\d{8}|[2-5]\d{7})$"),            # phone (mobile or landline)
+    re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"),  # random key
+)
 
-# Future automation: set these and the admin mark-paid/reject endpoints can be
-# wired to a real gateway instead of manual transfer.
-PIX_GATEWAY = os.environ.get("TOLLBIT_PIX_GATEWAY", "")
+
+def normalize_pix_key(raw):
+    """Return the Pix key in canonical form, or None when it is not valid."""
+    key = (raw or "").strip()
+    if "@" in key:
+        key = key.lower()
+    elif re.fullmatch(r"[0-9a-fA-F-]{36}", key):
+        key = key.lower()
+    else:
+        digits = re.sub(r"[^\d+]", "", key)
+        if digits.startswith("+"):
+            key = digits
+        elif len(digits) in (10, 11) and not _valid_cpf(digits):
+            key = "+55" + digits      # formatted phone without +55
+        else:
+            key = digits
+    if len(key) > 77 or not any(p.match(key) for p in _PIX_PATTERNS):
+        return None
+    if re.fullmatch(r"\d{11}", key) and not _valid_cpf(key):
+        return None
+    return key
+
+
+def _valid_cpf(d):
+    if len(d) != 11 or d == d[0] * 11:
+        return False
+    for n in (9, 10):
+        s = sum(int(d[i]) * (n + 1 - i) for i in range(n))
+        if (s * 10 % 11) % 10 != int(d[n]):
+            return False
+    return True
+
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS withdrawals (
@@ -52,40 +85,24 @@ def init_withdrawals_db():
     with db() as c:
         c.executescript(SCHEMA)
 
-# ---------- auth helpers (mirror app.main behavior without circular import) ----------
-def _get_user(request):
-    auth = request.headers.get("authorization", "")
-    if auth.lower().startswith("bearer "):
-        key = auth[7:].strip()
-        if key.startswith(security.API_PREFIX):
-            return one("SELECT * FROM users WHERE api_key = ?", (key,))
-    token = request.cookies.get(SESSION_COOKIE)
-    if token:
-        row = one("SELECT * FROM sessions WHERE token = ?", (token,))
-        if row and row["expires_at"] >= now():
-            return one("SELECT * FROM users WHERE id = ?", (row["user_id"],))
-    return None
-
+# ---------- auth helpers ----------
 def _user(request):
-    u = _get_user(request)
+    u = auth.current_user(request)
     if not u:
         raise HTTPException(401, "missing or invalid API key / session")
     return u
 
-def _admin(u):
-    if u["is_admin"]:
-        return True
-    emails = [e.strip() for e in os.environ.get("TOLLBIT_ADMIN_EMAILS", "").split(",") if e.strip()]
-    return u["email"] in emails
 
 def require_admin(request):
     u = _user(request)
-    if not _admin(u):
+    if not auth.is_admin(u):
         raise HTTPException(403, "admin only")
     return u
 
+
 def _amount_cents(credits):
-    return credits  # CREDITS_PER_BRL = 100 -> 1 credit == 1 centavo
+    return int(round(brl(credits) * 100))
+
 
 def _serialize(w):
     w = dict(w)
@@ -98,25 +115,22 @@ def _serialize(w):
 # ---------- publisher-side API ----------
 class WithdrawIn(BaseModel):
     credits: int
-    method: str = "pix"          # pix | stripe
+    method: str = "pix"          # only Pix is available
     pix_key: Optional[str] = None
-    stripe_account: Optional[str] = None
 
 @router.post("/api/v1/withdrawals")
 def create_withdrawal(request: Request, body: WithdrawIn):
     user = _user(request)
-    method = body.method.strip().lower()
-    if method not in ("pix", "stripe"):
-        raise HTTPException(400, "method must be 'pix' or 'stripe'")
+    method = (body.method or "pix").strip().lower()
+    if method != "pix":
+        raise HTTPException(400, "method must be 'pix' (the only payout method available)")
     credits = int(body.credits)
     if credits < MIN_WITHDRAW_CREDITS:
-        raise HTTPException(400, f"minimum withdrawal is {MIN_WITHDRAW_CREDITS} credits (R$ {MIN_WITHDRAW_CREDITS/100:.2f})")
-    pix_key = (body.pix_key or "").strip()[:140] or None
-    stripe_account = (body.stripe_account or "").strip()[:140] or None
-    if method == "pix" and not pix_key:
-        raise HTTPException(400, "pix_key is required for method=pix")
-    if method == "stripe" and not stripe_account:
-        raise HTTPException(400, "stripe_account is required for method=stripe")
+        raise HTTPException(400, f"minimum withdrawal is {MIN_WITHDRAW_CREDITS} credits (R$ {brl(MIN_WITHDRAW_CREDITS):.2f})")
+    pix_key = normalize_pix_key(body.pix_key)
+    if not pix_key:
+        raise HTTPException(400, "invalid pix_key: use a CPF, CNPJ, e-mail, phone (+55...) or random key")
+    stripe_account = None
     pending = one("SELECT id FROM withdrawals WHERE user_id = ? AND status = 'pending'", (user["id"],))
     if pending:
         raise HTTPException(409, f"you already have a pending withdrawal (#{pending['id']}); wait for it to be processed")
@@ -126,7 +140,7 @@ def create_withdrawal(request: Request, body: WithdrawIn):
         available = billing.withdrawable_credits(user["id"])
         if credits > available:
             raise HTTPException(402, f"insufficient_withdrawable_credits: you can withdraw up to {available} credits "
-                                     "(only credits earned from your tools and referrals are withdrawable)")
+                                     "(only earnings from your tools and referrals, after the hold period, are withdrawable)")
         cur = c.execute("UPDATE users SET balance_credits = balance_credits - ? WHERE id = ? AND balance_credits >= ?",
                         (credits, user["id"], credits))
         if cur.rowcount == 0:
@@ -138,21 +152,25 @@ def create_withdrawal(request: Request, body: WithdrawIn):
         c.execute("INSERT INTO ledger (user_id, delta, kind, note, created_at) VALUES (?,?,?,?,?)",
                   (user["id"], -credits, "withdrawal", f"withdrawal #{wid} ({method})", now()))
     return {"withdrawal_id": wid, "status": "pending", "credits": credits,
-            "amount_brl": credits / 100.0, "method": method,
-            "note": "Pix payouts are processed manually by the platform within 48h; you will receive the transfer and this will be marked paid."}
+            "amount_brl": brl(credits), "method": method,
+            "note": "Pix payouts are reviewed and paid manually within 2 business days; the status changes to 'paid' once sent."}
 
 @router.get("/api/v1/withdrawals")
 def list_withdrawals(request: Request, limit: int = 50):
     user = _user(request)
     rows = query("SELECT * FROM withdrawals WHERE user_id = ? ORDER BY id DESC LIMIT ?", (user["id"], max(1, min(limit, 500))))
+    _, on_hold = billing.earnings_summary(user["id"])
     return {"min_withdrawal_credits": MIN_WITHDRAW_CREDITS,
             "withdrawable_credits": billing.withdrawable_credits(user["id"]),
+            "earnings_on_hold_credits": on_hold,
             "withdrawals": [_serialize(r) for r in rows]}
 
 # ---------- admin API ----------
 @router.get("/api/v1/admin/withdrawals")
 def admin_list(request: Request, status: str = "pending", limit: int = 100):
     require_admin(request)
+    if status not in ("all", "pending", "paid", "rejected"):
+        raise HTTPException(400, "status must be all, pending, paid or rejected")
     if status != "all":
         rows = query("SELECT w.*, u.email FROM withdrawals w JOIN users u ON u.id = w.user_id "
                      "WHERE w.status = ? ORDER BY w.id ASC LIMIT ?", (status, max(1, min(limit, 500))))

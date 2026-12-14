@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Termos de Uso — Tollbit{% endblock %}
+{% block content %}
+<article class="prose">
+<h1 class="page-title">Termos de Uso</h1>
+<p class="updated">Última atualização: 14 de dezembro de 2026{% if locale != 'pt' %} · These terms are written in Portuguese (Brazil), the governing language.{% endif %}</p>
+
+<h2>1. O serviço</h2>
+<p>A Tollbit é uma plataforma em que agentes de IA e pessoas chamam ferramentas pagas por uso (via API REST ou MCP) e em que publishers oferecem os próprios endpoints HTTP como ferramentas pagas. Ao criar uma conta você declara ter 18 anos ou mais e aceita estes Termos e a <a href="/privacy">Política de Privacidade</a>.</p>
+
+<h2>2. Conta e credenciais</h2>
+<p>Você é responsável pelas chamadas feitas com a sua API key e pela sua senha. Guarde a chave em segredo e gere outra no painel se suspeitar de vazamento. Uma pessoa ou empresa pode manter mais de uma conta apenas para fins legítimos; criar contas para obter bônus ou ganhos indevidos é proibido.</p>
+
+<h2>3. Créditos</h2>
+<ul>
+  <li>1 crédito vale R$ 0,01. Os preços das ferramentas são definidos em créditos; valores em outras moedas são apenas conversões ilustrativas.</li>
+  <li>Créditos bônus (de cadastro ou de pacotes) servem apenas para chamadas, não geram ganhos para terceiros e não podem ser sacados.</li>
+  <li>Créditos comprados não expiram, servem apenas para chamadas e não são reembolsáveis em dinheiro, salvo quando a lei exigir.</li>
+  <li>Chamadas que falham são estornadas automaticamente.</li>
+</ul>
+
+<h2>4. Publishers e indicações</h2>
+<ul>
+  <li>Publishers ficam com {{ econ.publisher_pct }}% de cada chamada às suas ferramentas paga com créditos comprados; a plataforma retém {{ econ.fee_pct }}%. O arredondamento é a favor do publisher.</li>
+  <li>Quem indica ganha {{ econ.referral_pct }}% do que os indicados gastarem com créditos comprados.</li>
+  <li>Chamadas pagas com créditos bônus e chamadas às próprias ferramentas não geram ganhos.</li>
+  <li>Os ganhos ficam {{ econ.hold_days }} dias em carência antes de poderem ser sacados via Pix. O saque mínimo é de {{ econ.min_withdraw | num }} créditos ({{ fmt_brl(econ.min_withdraw) }}), conferido e pago em até 2 dias úteis.</li>
+  <li>O publisher é o único responsável pelo funcionamento, pelo conteúdo e pela legalidade da ferramenta e dos dados que ela processa.</li>
+</ul>
+
+<h2>5. Uso proibido</h2>
+<p>É proibido usar a Tollbit para atividades ilegais; para atacar, sobrecarregar ou varrer sistemas de terceiros; para publicar ferramentas que coletem dados sem base legal; para fraudar bônus, indicações ou ganhos (contas falsas, chamadas artificiais, autoindicação); ou para contornar limites de segurança.</p>
+
+<h2>6. Fraude e suspensão</h2>
+<p>Podemos recusar saques, estornar ganhos obtidos de forma irregular e suspender ou encerrar contas envolvidas em fraude ou violação destes Termos, informando o motivo sempre que a lei permitir.</p>
+
+<h2>7. Disponibilidade e responsabilidade</h2>
+<p>O serviço é oferecido como está. Buscamos alta disponibilidade, mas não garantimos funcionamento ininterrupto nem resultados específicos das ferramentas, inclusive das de terceiros. Na máxima extensão permitida em lei, nossa responsabilidade fica limitada ao valor pago por você à Tollbit nos 3 meses anteriores ao evento.</p>
+
+<h2>8. Alterações e contato</h2>
+<p>Podemos alterar estes Termos avisando com antecedência no site. Mudanças de preço não afetam créditos já comprados. Dúvidas: <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>. Fica eleito o foro do domicílio do consumidor, nos termos da lei brasileira.</p>
+</article>
+{% endblock %}

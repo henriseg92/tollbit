@@ -12,11 +12,11 @@ async function tbPost(path, body) {
 async function copyText(text, btn) {
   try {
     await navigator.clipboard.writeText(text);
-    if (btn) { const t = btn.textContent; btn.textContent = "copiado ✓"; setTimeout(() => btn.textContent = t, 1500); }
-  } catch (e) { alert("não foi possível copiar"); }
+    if (btn) { const t = btn.textContent; btn.textContent = (window.TB_I18N || {}).copied || "✓"; setTimeout(() => btn.textContent = t, 1500); }
+  } catch (e) { window.prompt("Ctrl+C", text); }
 }
 
-function fmtCredits(n) { return (n ?? 0).toLocaleString("pt-BR"); }
+function fmtCredits(n) { return (n ?? 0).toLocaleString(document.documentElement.lang || "en"); }
 
 // tool playground: run a tool call from the web UI (session cookie auth)
 async function runTool(slug, outId) {
@@ -25,22 +25,22 @@ async function runTool(slug, outId) {
   const paramsEl = document.getElementById(outId + "-params");
   if (paramsEl && paramsEl.value.trim()) {
     try { params = JSON.parse(paramsEl.value); }
-    catch (e) { out.className = "output err"; out.textContent = "JSON inválido: " + e.message; return; }
+    catch (e) { out.style.display = "block"; out.className = "output err"; out.textContent = "JSON: " + e.message; return; }
   }
   out.style.display = "block";
-  out.className = "output"; out.textContent = "executando…";
-  const res = await tbPost("/api/v1/tools/" + slug + "/call", { params });
-  const data = await res.json();
+  out.className = "output"; out.textContent = "…";
+  const res = await tbPost("/api/v1/tools/" + encodeURIComponent(slug) + "/call", { params });
+  const data = await res.json().catch(() => ({}));
   if (res.status === 402) {
     out.className = "output p402";
     out.textContent = "⚡ PAYMENT REQUIRED (HTTP 402 — x402)\n" +
       JSON.stringify(data, null, 2) +
-      "\n\n→ faça login e compre créditos no dashboard, ou chame POST /api/v1/billing/topup";
+      "";
     return;
   }
   if (res.ok) {
     out.className = "output ok";
-    out.textContent = "✓ OK — custo: " + data.cost_credits + " créditos\n\n" +
+    out.textContent = "✓ 200 OK · cost_credits: " + data.cost_credits + "\n\n" +
       JSON.stringify(data.result, null, 2);
   } else {
     out.className = "output err";
@@ -50,15 +50,15 @@ async function runTool(slug, outId) {
 
 // buy a top-up pack (demo mode: instant credits)
 async function buyPack(idx, btn) {
-  btn.disabled = true; btn.textContent = "processando…";
+  btn.disabled = true; btn.textContent = "…";
   const res = await tbPost("/api/v1/billing/topup", { pack_index: idx });
   const data = await res.json();
   if (res.ok) {
-    btn.textContent = "✓ +" + fmtCredits(data.credits) + " créditos";
+    btn.textContent = "✓ +" + fmtCredits(data.credits + (data.bonus_credits || 0));
     setTimeout(() => location.reload(), 900);
   } else {
     btn.disabled = false;
-    btn.textContent = res.status === 503 ? "pagamentos em breve" : "erro — tente de novo";
+    btn.textContent = "HTTP " + res.status;
   }
 }
 
