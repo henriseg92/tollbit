@@ -472,6 +472,10 @@ time.now, text.stats, hash.text, url.fetch, wiki.search, currency.convert, weath
 def docs_page(request: Request):
     return render(request, "docs.html", user=current_user(request), packs=TOPUP_PACKS)
 
+@app.get("/privacy", response_class=HTMLResponse)
+def privacy_page(request: Request):
+    return render(request, "privacy.html")
+
 @app.get("/admin", response_class=HTMLResponse)
 def admin_page(request: Request):
     user = require_page_user(request)
