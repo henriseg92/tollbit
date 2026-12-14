@@ -46,7 +46,7 @@ FastAPI + Uvicorn · SQLite (SQL puro) · Jinja2 · httpx · Docker · deploy co
 | taxa da plataforma | 20% por chamada de ferramenta de publisher (arredondada a favor do publisher) |
 | publisher ganha | 80% de cada chamada paga com créditos comprados |
 | indicação | 10% do que o indicado gastar com créditos comprados |
-| saque | via Pix, mínimo 2.000 créditos (R$ 20), ganhos liberados após 7 dias |
+| saque | via Pix (só contas em banco no Brasil), mínimo 2.000 créditos (R$ 20), ganhos liberados após 7 dias; fora do Brasil os ganhos ficam como créditos (saque global em breve) |
 | sem saldo | HTTP 402 (estilo x402) com os pacotes disponíveis |
 
 Créditos bônus servem só para chamadas: não geram ganhos para publishers nem

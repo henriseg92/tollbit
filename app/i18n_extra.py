@@ -512,3 +512,40 @@ EXTRA = {
         "docs.e_mcp": "MCP JSON-RPC (initialize, tools/list, tools/call)",
     },
 }
+
+
+# ---------- payouts: Pix for Brazilian accounts, global payouts coming soon ----------
+_PAYOUTS = {
+    "en": {
+        "wd.sub": "Pix payouts for Brazilian bank accounts",
+        "docs.econ_pub_body": "Earnings land in your balance as credits you can spend on any tool. Accounts with a Brazilian bank account can withdraw them via Pix after a {days}-day hold (minimum {min} credits). Global payouts are coming soon.",
+        "wd.br_only": "Withdrawals are paid via Pix, so they need a Brazilian bank account. Outside Brazil, your earnings stay in your balance as credits to use on any tool.",
+        "gp.title": "Global payouts are coming soon",
+        "gp.body": "Today withdrawals go out via Pix, which only works with Brazilian bank accounts. We are preparing payouts to bank accounts in other countries.",
+        "gp.meanwhile": "Meanwhile, nothing is lost: everything you earn from your tools and referrals stays in your balance as credits, which you can spend on any tool on Tollbit.",
+        "gp.ok": "Got it",
+        "gp.link": "Outside Brazil? Global payouts are coming soon",
+    },
+    "pt": {
+        "wd.sub": "Saque via Pix para contas em banco no Brasil",
+        "docs.econ_pub_body": "Os ganhos entram no seu saldo como créditos, que você pode usar em qualquer ferramenta. Quem tem conta em banco no Brasil pode sacá-los via Pix após {days} dias de carência (mínimo de {min} créditos). Saque global em breve.",
+        "wd.br_only": "O saque é pago via Pix, por isso exige uma conta em banco no Brasil. Fora do Brasil, seus ganhos ficam no saldo como créditos para usar em qualquer ferramenta.",
+        "gp.title": "Saque global em breve",
+        "gp.body": "Hoje o saque é feito via Pix, que só funciona com contas em banco no Brasil. Estamos preparando o pagamento para contas bancárias de outros países.",
+        "gp.meanwhile": "Enquanto isso, você não perde nada: tudo o que ganhar com suas ferramentas e indicações fica no seu saldo como créditos, que você pode usar em qualquer ferramenta da Tollbit.",
+        "gp.ok": "Entendi",
+        "gp.link": "Fora do Brasil? Saque global em breve",
+    },
+    "es": {
+        "wd.sub": "Retiros vía Pix para cuentas bancarias en Brasil",
+        "docs.econ_pub_body": "Las ganancias entran a tu saldo como créditos que puedes usar en cualquier herramienta. Quien tiene cuenta bancaria en Brasil puede retirarlas vía Pix tras {days} días de espera (mínimo {min} créditos). Retiros globales muy pronto.",
+        "wd.br_only": "Los retiros se pagan vía Pix, por eso requieren una cuenta bancaria en Brasil. Fuera de Brasil, tus ganancias quedan en tu saldo como créditos para usar en cualquier herramienta.",
+        "gp.title": "Retiros globales muy pronto",
+        "gp.body": "Hoy los retiros se pagan vía Pix, que solo funciona con cuentas bancarias en Brasil. Estamos preparando pagos a cuentas bancarias de otros países.",
+        "gp.meanwhile": "Mientras tanto no pierdes nada: todo lo que ganes con tus herramientas e invitaciones queda en tu saldo como créditos, que puedes usar en cualquier herramienta de Tollbit.",
+        "gp.ok": "Entendido",
+        "gp.link": "¿Fuera de Brasil? Retiros globales muy pronto",
+    },
+}
+for _loc, _strings in _PAYOUTS.items():
+    EXTRA[_loc].update(_strings)

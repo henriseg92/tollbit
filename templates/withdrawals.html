@@ -3,6 +3,8 @@
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block content %}
 <h1 class="page-title">{{ t('wd.title') }} <span class="dim page-sub">{{ t('wd.sub') }}</span></h1>
+<div class="notice">{{ t('wd.br_only') }} <a href="#" class="gp-link" data-open-gp>{{ t('gp.link') }} →</a></div>
+{% with auto_open = (currency != 'BRL') %}{% include "_global_payouts_modal.html" %}{% endwith %}
 
 <div class="stats-strip">
   <div class="stat"><div class="num">{{ user.balance_credits | num }}</div><div class="lbl">{{ t('wd.balance') }}</div><div class="sub">{{ fmt_brl(user.balance_credits) }}</div></div>

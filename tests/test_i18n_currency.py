@@ -80,3 +80,37 @@ def test_dashboard_money_uses_the_chosen_currency():
     page = c.get("/dashboard").text
     # 100 bonus credits = R$ 1,00, shown converted to euros (about € 0,16)
     assert "€ 0,1" in page
+
+
+def _logged_in(lang, cur, email):
+    c = TestClient(app)
+    c.cookies.set("lang", lang)
+    c.cookies.set("cur", cur)
+    c.post("/api/v1/register", json={"email": email, "password": "test12345678"})
+    c.post("/login", data={"email": email, "password": "test12345678"})
+    return c
+
+
+def test_withdrawals_page_opens_global_payouts_modal_outside_brazil():
+    page = _logged_in("en", "USD", "gp-us@bot.ai").get("/withdrawals").text
+    assert "Global payouts are coming soon" in page
+    assert "requires a Brazilian bank account" in page or "need a Brazilian bank account" in page
+    assert "if (true && !seen)" in page
+
+
+def test_withdrawals_page_does_not_pop_the_modal_for_brazil():
+    page = _logged_in("pt", "BRL", "gp-br@bot.ai").get("/withdrawals").text
+    assert "Saque global em breve" in page          # still reachable from the link
+    assert "if (false && !seen)" in page
+
+
+def test_dashboard_links_to_global_payouts_modal():
+    page = _logged_in("es", "ARS", "gp-ar@bot.ai").get("/dashboard").text
+    assert "Retiros globales muy pronto" in page and "data-open-gp" in page
+    assert "if (false && !seen)" in page
+
+
+def test_terms_explain_brazil_only_payouts():
+    assert "conta em banco no Brasil" in get("/terms", "pt").text
+    assert "Brazilian bank account" in get("/terms", "en").text
+    assert "cuenta bancaria en Brasil" in get("/terms", "es").text

@@ -377,3 +377,16 @@ tr:hover td { background: rgba(25, 240, 255, .03); }
 .param-list { list-style: none; display: grid; gap: 6px; margin: 6px 0 4px; font-size: 14px; }
 .param-list code { color: var(--cyan); }
 .table-wrap { overflow-x: auto; }
+
+/* ---------- modal (native <dialog>) ---------- */
+dialog.modal {
+  max-width: 460px; width: calc(100% - 32px); margin: auto;
+  background: var(--panel-solid); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
+  padding: 26px 26px 22px; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .8);
+}
+dialog.modal::backdrop { background: rgba(3, 6, 18, .72); backdrop-filter: blur(3px); }
+dialog.modal h2 { font-size: 20px; margin-bottom: 12px; }
+dialog.modal p { font-size: 15px; line-height: 1.55; margin-bottom: 12px; }
+dialog.modal form { margin-top: 18px; text-align: right; }
+.gp-link { font-size: 14px; color: var(--accent); cursor: pointer; }
