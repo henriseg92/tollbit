@@ -4,7 +4,10 @@ Economics (app/config.py): 1 credit = R$ 0.01, minimum MIN_WITHDRAW_CREDITS.
 Only earnings older than EARNINGS_HOLD_DAYS are withdrawable; signup bonus,
 pack bonus and topped-up credits can only be spent on calls.
 
-Flow (Pix, manual): the user requests -> credits are debited atomically ->
+Methods: Pix (Brazilian bank accounts) and PayPal (everyone else; sent in
+USD at the day's rate). Both are paid manually by the admin.
+
+Flow (manual): the user requests -> credits are debited atomically ->
 withdrawal 'pending' -> the admin pays it from the bank app ->
 POST /api/v1/admin/withdrawals/{id}/mark-paid. A rejection refunds the credits.
 """
@@ -15,6 +18,7 @@ from typing import Optional
 
 from app import auth
 from app import billing
+from app import currency
 from app.config import MIN_WITHDRAW_CREDITS, brl
 from app.db import db, execute, query, one, now
 
@@ -70,6 +74,7 @@ CREATE TABLE IF NOT EXISTS withdrawals (
   amount_cents INTEGER NOT NULL,
   method TEXT NOT NULL DEFAULT 'pix',
   pix_key TEXT,
+  paypal_email TEXT,
   stripe_account TEXT,
   status TEXT NOT NULL DEFAULT 'pending',
   admin_note TEXT,
@@ -81,9 +86,21 @@ CREATE INDEX IF NOT EXISTS idx_withdrawals_user ON withdrawals(user_id);
 CREATE INDEX IF NOT EXISTS idx_withdrawals_status ON withdrawals(status);
 """
 
+METHODS = ("pix", "paypal")
+_EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
+
+
+def normalize_paypal_email(raw):
+    v = (raw or "").strip().lower()
+    return v if len(v) <= 254 and _EMAIL.match(v) else None
+
+
 def init_withdrawals_db():
     with db() as c:
         c.executescript(SCHEMA)
+        cols = {r[1] for r in c.execute("PRAGMA table_info(withdrawals)")}
+        if "paypal_email" not in cols:      # databases created before PayPal payouts
+            c.execute("ALTER TABLE withdrawals ADD COLUMN paypal_email TEXT")
 
 # ---------- auth helpers ----------
 def _user(request):
@@ -107,29 +124,37 @@ def _amount_cents(credits):
 def _serialize(w):
     w = dict(w)
     # never leak full keys to non-owners in listings
-    if w.get("pix_key"):
-        k = w["pix_key"]
-        w["pix_key"] = k[:3] + "***" + k[-2:] if len(k) > 5 else "***"
+    for field in ("pix_key", "paypal_email"):
+        k = w.get(field)
+        if k:
+            w[field] = k[:3] + "***" + k[-2:] if len(k) > 5 else "***"
     return w
 
 # ---------- publisher-side API ----------
 class WithdrawIn(BaseModel):
     credits: int
-    method: str = "pix"          # only Pix is available
+    method: str = "pix"          # "pix" (Brazilian bank accounts) or "paypal" (international)
     pix_key: Optional[str] = None
+    paypal_email: Optional[str] = None
 
 @router.post("/api/v1/withdrawals")
 def create_withdrawal(request: Request, body: WithdrawIn):
     user = _user(request)
     method = (body.method or "pix").strip().lower()
-    if method != "pix":
-        raise HTTPException(400, "method must be 'pix' (the only payout method available)")
+    if method not in METHODS:
+        raise HTTPException(400, "method must be 'pix' (Brazilian bank accounts) or 'paypal' (international)")
     credits = int(body.credits)
     if credits < MIN_WITHDRAW_CREDITS:
         raise HTTPException(400, f"minimum withdrawal is {MIN_WITHDRAW_CREDITS} credits (R$ {brl(MIN_WITHDRAW_CREDITS):.2f})")
-    pix_key = normalize_pix_key(body.pix_key)
-    if not pix_key:
-        raise HTTPException(400, "invalid pix_key: use a CPF, CNPJ, e-mail, phone (+55...) or random key")
+    pix_key = paypal_email = None
+    if method == "pix":
+        pix_key = normalize_pix_key(body.pix_key)
+        if not pix_key:
+            raise HTTPException(400, "invalid pix_key: use a CPF, CNPJ, e-mail, phone (+55...) or random key")
+    else:
+        paypal_email = normalize_paypal_email(body.paypal_email)
+        if not paypal_email:
+            raise HTTPException(400, "invalid paypal_email: use the e-mail of your PayPal account")
     stripe_account = None
     pending = one("SELECT id FROM withdrawals WHERE user_id = ? AND status = 'pending'", (user["id"],))
     if pending:
@@ -146,14 +171,20 @@ def create_withdrawal(request: Request, body: WithdrawIn):
         if cur.rowcount == 0:
             raise HTTPException(402, "insufficient_credits")
         wid = c.execute(
-            "INSERT INTO withdrawals (user_id, credits, amount_cents, method, pix_key, stripe_account, status, created_at) "
-            "VALUES (?,?,?,?,?,?, 'pending', ?)",
-            (user["id"], credits, _amount_cents(credits), method, pix_key, stripe_account, now())).lastrowid
+            "INSERT INTO withdrawals (user_id, credits, amount_cents, method, pix_key, paypal_email, stripe_account, status, created_at) "
+            "VALUES (?,?,?,?,?,?,?, 'pending', ?)",
+            (user["id"], credits, _amount_cents(credits), method, pix_key, paypal_email, stripe_account, now())).lastrowid
         c.execute("INSERT INTO ledger (user_id, delta, kind, note, created_at) VALUES (?,?,?,?,?)",
                   (user["id"], -credits, "withdrawal", f"withdrawal #{wid} ({method})", now()))
-    return {"withdrawal_id": wid, "status": "pending", "credits": credits,
-            "amount_brl": brl(credits), "method": method,
-            "note": "Pix payouts are reviewed and paid manually within 2 business days; the status changes to 'paid' once sent."}
+    out = {"withdrawal_id": wid, "status": "pending", "credits": credits,
+           "amount_brl": brl(credits), "method": method}
+    if method == "paypal":
+        out["amount_usd_estimate"] = round(currency.brl_to(brl(credits), "USD"), 2)
+        out["note"] = ("PayPal payouts are sent in USD at the day's rate, reviewed and paid manually within "
+                       "2 business days; PayPal's own receiving and conversion fees may apply.")
+    else:
+        out["note"] = "Pix payouts are reviewed and paid manually within 2 business days; the status changes to 'paid' once sent."
+    return out
 
 @router.get("/api/v1/withdrawals")
 def list_withdrawals(request: Request, limit: int = 50):

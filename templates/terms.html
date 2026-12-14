@@ -24,7 +24,7 @@
   <li>Publishers ficam com {{ econ.publisher_pct }}% de cada chamada às suas ferramentas paga com créditos comprados; a plataforma retém {{ econ.fee_pct }}%. O arredondamento é a favor do publisher.</li>
   <li>Quem indica ganha {{ econ.referral_pct }}% do que os indicados gastarem com créditos comprados.</li>
   <li>Chamadas pagas com créditos bônus e chamadas às próprias ferramentas não geram ganhos.</li>
-  <li>Os ganhos ficam {{ econ.hold_days }} dias em carência antes de poderem ser sacados via Pix, o que exige uma conta em banco no Brasil. Sem essa conta, os ganhos ficam no saldo como créditos para usar em chamadas até o saque para outros países estar disponível. O saque mínimo é de {{ econ.min_withdraw | num }} créditos ({{ fmt_brl(econ.min_withdraw) }}), conferido e pago em até 2 dias úteis.</li>
+  <li>Os ganhos ficam {{ econ.hold_days }} dias em carência antes de poderem ser sacados: via Pix, em reais, para contas em banco no Brasil; ou via PayPal, em dólares pela cotação do dia, para os demais países. As tarifas de recebimento e de conversão do PayPal ficam por conta de quem recebe. O saque mínimo é de {{ econ.min_withdraw | num }} créditos ({{ fmt_brl(econ.min_withdraw) }}), conferido e pago em até 2 dias úteis.</li>
   <li>O publisher é o único responsável pelo funcionamento, pelo conteúdo e pela legalidade da ferramenta e dos dados que ela processa.</li>
 </ul>
 

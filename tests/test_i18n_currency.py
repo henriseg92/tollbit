@@ -91,26 +91,23 @@ def _logged_in(lang, cur, email):
     return c
 
 
-def test_withdrawals_page_opens_global_payouts_modal_outside_brazil():
+def test_withdrawals_page_preselects_paypal_outside_brazil():
     page = _logged_in("en", "USD", "gp-us@bot.ai").get("/withdrawals").text
-    assert "Global payouts are coming soon" in page
-    assert "requires a Brazilian bank account" in page or "need a Brazilian bank account" in page
-    assert "if (true && !seen)" in page
+    assert "PayPal (international)" in page and "PayPal account e-mail" in page
+    assert 'value="paypal" checked' in page
 
 
-def test_withdrawals_page_does_not_pop_the_modal_for_brazil():
+def test_withdrawals_page_preselects_pix_in_brazil():
     page = _logged_in("pt", "BRL", "gp-br@bot.ai").get("/withdrawals").text
-    assert "Saque global em breve" in page          # still reachable from the link
-    assert "if (false && !seen)" in page
+    assert 'value="pix" checked' in page and "PayPal (internacional)" in page
 
 
-def test_dashboard_links_to_global_payouts_modal():
+def test_dashboard_points_foreigners_to_paypal():
     page = _logged_in("es", "ARS", "gp-ar@bot.ai").get("/dashboard").text
-    assert "Retiros globales muy pronto" in page and "data-open-gp" in page
-    assert "if (false && !seen)" in page
+    assert "Retira vía PayPal" in page
 
 
-def test_terms_explain_brazil_only_payouts():
-    assert "conta em banco no Brasil" in get("/terms", "pt").text
-    assert "Brazilian bank account" in get("/terms", "en").text
-    assert "cuenta bancaria en Brasil" in get("/terms", "es").text
+def test_terms_explain_pix_and_paypal_payouts():
+    for lang, phrase in (("pt", "via PayPal, em dólares"), ("en", "via PayPal, in US dollars"), ("es", "vía PayPal, en dólares")):
+        assert phrase in get("/terms", lang).text
+    assert "PayPal" in get("/privacy", "pt").text

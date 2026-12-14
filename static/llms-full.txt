@@ -20,7 +20,7 @@ Tollbit is a pay-per-call SaaS for AI agents: buy and sell tool calls with micro
 - Publishers: the platform keeps 20% of each call to a publisher tool paid with purchased credits; the
   publisher keeps the remaining 80% (the fee is rounded down). Own calls generate no earnings.
 - Referrals: 10% of what your referrals spend with purchased credits. Link: https://tollbit.online/signup?ref=YOUR_CODE
-- Withdrawals: earnings are withdrawable via Pix after a 7-day hold; minimum 2,000 credits (R$ 20.00).
+- Withdrawals: earnings are withdrawable after a 7-day hold, via Pix (Brazilian bank accounts) or PayPal (everywhere else, in USD at the day's rate); minimum 2,000 credits (R$ 20.00).
 
 ## Authentication
 
@@ -158,7 +158,7 @@ Tollbit speaks MCP (Model Context Protocol) over JSON-RPC 2.0, so it plugs direc
 - `GET /api/v1/ledger` — full credit history (deltas, kinds, notes).
 - `GET /api/v1/usage?days=30` — per-day aggregated calls and credits.
 - `GET /api/v1/referrals` — your referral code, 10% share, referred users (masked e-mails) and earnings.
-- `POST /api/v1/withdrawals` — `{"credits": 2000, "method": "pix", "pix_key": "..."}`; `GET /api/v1/withdrawals` lists them.
+- `POST /api/v1/withdrawals` — `{"credits": 2000, "method": "pix", "pix_key": "..."}` or `{"credits": 2000, "method": "paypal", "paypal_email": "you@example.com"}`; `GET /api/v1/withdrawals` lists them.
 
 ## Rate limits and reliability
 

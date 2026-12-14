@@ -4,7 +4,7 @@
 {% block content %}
 <h1 class="page-title">Saques <span class="dim page-sub">fila de pagamento</span></h1>
 
-<p class="dim" style="font-size:14px;margin:6px 0 0">Antes de pagar, confira no extrato do usuário se os ganhos vêm de chamadas reais (contas recém-criadas, mesmo indicador ou mesma ferramenta repetidamente são sinais de fraude).</p>
+<p class="dim" style="font-size:14px;margin:6px 0 0">Antes de pagar, confira no extrato do usuário se os ganhos vêm de chamadas reais (contas recém-criadas, mesmo indicador ou mesma ferramenta repetidamente são sinais de fraude). Saques PayPal: envie em dólares o valor ≈ US$ indicado (cotação do dia) para o e-mail do destino e cole o ID da transação do PayPal ao marcar como pago.</p>
 <h2 class="section-title">Pendentes ({{ pending | length }})</h2>
 <div class="panel table-wrap">
 <table>
@@ -14,9 +14,9 @@
     <td class="dim">{{ w.id }}</td>
     <td>{{ w.email }}</td>
     <td>{{ w.credits }}</td>
-    <td class="price-tag">{{ fmt_brl(w.credits) }}</td>
+    <td class="price-tag">{{ fmt_brl(w.credits) }}{% if w.method == 'paypal' %}<br><span class="dim">≈ {{ fmt_usd(w.credits) }}</span>{% endif %}</td>
     <td><span class="tag {{ w.method }}">{{ w.method }}</span></td>
-    <td class="dim"><code class="inline">{{ w.pix_key or '-' }}</code></td>
+    <td class="dim"><code class="inline">{{ w.paypal_email if w.method == 'paypal' else (w.pix_key or '-') }}</code></td>
     <td class="dim">{{ w.created_at[:10] }}</td>
     <td>
       <button class="btn btn-primary" onclick="markPaid({{ w.id }})" style="font-size:12px;padding:4px 8px">Marcar pago</button>

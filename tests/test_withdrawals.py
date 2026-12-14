@@ -175,3 +175,57 @@ def test_admin_page_renders(setup):
     r = client.get("/admin/withdrawals")
     assert r.status_code == 200, r.text
     assert "pendentes" in r.text.lower() or "Saques" in r.text
+
+
+# ---------- PayPal (international) payouts ----------
+def _earner(email, credits=5000):
+    u = register(email)
+    execute("UPDATE users SET balance_credits = 0, bonus_credits = 0 WHERE email = ?", (email,))
+    fund_with_earnings(email, credits)
+    return u
+
+
+def test_paypal_withdrawal_is_created_with_usd_estimate():
+    u = _earner("paypal-ok@bot.ai")
+    r = client.post("/api/v1/withdrawals", headers=auth(u["api_key"]),
+                    json={"credits": 2000, "method": "paypal", "paypal_email": " Pub@Example.COM "})
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["method"] == "paypal" and data["amount_usd_estimate"] > 0
+    row = one("SELECT * FROM withdrawals WHERE id = ?", (data["withdrawal_id"],))
+    assert row["paypal_email"] == "pub@example.com" and row["pix_key"] is None
+    listed = client.get("/api/v1/withdrawals", headers=auth(u["api_key"])).json()["withdrawals"][0]
+    assert listed["paypal_email"] != "pub@example.com" and "***" in listed["paypal_email"]  # masked
+
+
+def test_paypal_withdrawal_needs_a_valid_email():
+    u = _earner("paypal-bad@bot.ai")
+    for bad in (None, "", "not-an-email", "a@b"):
+        r = client.post("/api/v1/withdrawals", headers=auth(u["api_key"]),
+                        json={"credits": 2000, "method": "paypal", "paypal_email": bad})
+        assert r.status_code == 400, bad
+
+
+def test_unknown_payout_method_is_refused():
+    u = _earner("payout-wire@bot.ai")
+    r = client.post("/api/v1/withdrawals", headers=auth(u["api_key"]),
+                    json={"credits": 2000, "method": "wire", "paypal_email": "x@example.com"})
+    assert r.status_code == 400 and "paypal" in r.json()["detail"]
+
+
+def test_admin_queue_shows_paypal_destination_and_usd():
+    u = _earner("paypal-admin@bot.ai")
+    client.post("/api/v1/withdrawals", headers=auth(u["api_key"]),
+                json={"credits": 2000, "method": "paypal", "paypal_email": "queue@example.com"})
+    execute("UPDATE users SET is_admin = 1 WHERE email = 'paypal-admin@bot.ai'")
+    c = TestClient(app)
+    c.post("/login", data={"email": "paypal-admin@bot.ai", "password": "test12345678"})
+    page = c.get("/admin/withdrawals").text
+    assert "queue@example.com" in page and "≈ US$" in page
+
+
+def test_old_database_gets_paypal_column():
+    with _database.db() as c:
+        cols = {r[1] for r in c.execute("PRAGMA table_info(withdrawals)")}
+    assert "paypal_email" in cols
+    _wd.init_withdrawals_db()  # running it again is harmless

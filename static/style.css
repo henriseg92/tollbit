@@ -390,3 +390,6 @@ dialog.modal h2 { font-size: 20px; margin-bottom: 12px; }
 dialog.modal p { font-size: 15px; line-height: 1.55; margin-bottom: 12px; }
 dialog.modal form { margin-top: 18px; text-align: right; }
 .gp-link { font-size: 14px; color: var(--accent); cursor: pointer; }
+.method-pick { display: flex; gap: 18px; flex-wrap: wrap; margin: 4px 0 6px; }
+.method-pick label { display: flex; align-items: center; gap: 6px; font-size: 14.5px; color: var(--text); margin: 0; cursor: pointer; }
+.method-pick input { width: auto; margin: 0; }

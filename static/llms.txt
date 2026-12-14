@@ -13,7 +13,7 @@ and publishers sell their own HTTP endpoints as paid tools.
 - New accounts get 100 bonus credits. Bonus credits are spendable on calls only.
 - Publishers keep 80% of each call paid with purchased credits (20% platform fee, rounded in the publisher's favour).
 - Referrers earn 10% of what their referrals spend with purchased credits.
-- Earnings become withdrawable via Pix after a 7-day hold; minimum withdrawal 2,000 credits (R$ 20).
+- Earnings become withdrawable after a 7-day hold, via Pix (Brazil) or PayPal (international, USD); minimum withdrawal 2,000 credits (R$ 20).
 - Out of balance: HTTP 402 with an `x402` object (amount, currency BRL-CREDIT, packs).
 - Packs: 1,000 cr R$ 10 · 5,000 (+250 bonus) R$ 50 · 10,000 (+1,000) R$ 100 · 50,000 (+7,500) R$ 500. Check `GET /api/v1/billing/packs` for availability.
 
@@ -31,7 +31,7 @@ and publishers sell their own HTTP endpoints as paid tools.
 - `POST /api/v1/tools` — publish your HTTPS endpoint as a paid tool.
 - `GET /api/v1/billing/packs` · `POST /api/v1/billing/topup` — credit packs.
 - `GET /api/v1/ledger` · `GET /api/v1/usage` · `GET /api/v1/referrals`
-- `POST /api/v1/withdrawals` · `GET /api/v1/withdrawals` — Pix payouts of earnings.
+- `POST /api/v1/withdrawals` · `GET /api/v1/withdrawals` — payouts of earnings via Pix (Brazil) or PayPal (international).
 - `GET /.well-known/mcp/server-card.json` — MCP discovery card.
 
 ## Built-in tools

@@ -24,7 +24,7 @@
   <li>Publishers keep {{ econ.publisher_pct }}% of every call to their tools paid with purchased credits; the platform keeps {{ econ.fee_pct }}%. Rounding favours the publisher.</li>
   <li>Referrers earn {{ econ.referral_pct }}% of what the people they refer spend with purchased credits.</li>
   <li>Calls paid with bonus credits and calls to your own tools generate no earnings.</li>
-  <li>Earnings are held for {{ econ.hold_days }} days before they can be withdrawn via Pix, which requires a Brazilian bank account. Without one, earnings stay in your balance as credits for calls until payouts to other countries are available. The minimum withdrawal is {{ econ.min_withdraw | num }} credits ({{ fmt_brl(econ.min_withdraw) }}), reviewed and paid within 2 business days.</li>
+  <li>Earnings are held for {{ econ.hold_days }} days before they can be withdrawn: via Pix, in Brazilian reais, to Brazilian bank accounts; or via PayPal, in US dollars at the day's rate, everywhere else. PayPal's receiving and conversion fees are borne by the recipient. The minimum withdrawal is {{ econ.min_withdraw | num }} credits ({{ fmt_brl(econ.min_withdraw) }}), reviewed and paid within 2 business days.</li>
   <li>The publisher is solely responsible for the operation, content and legality of the tool and of the data it processes.</li>
 </ul>
 

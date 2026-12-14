@@ -156,6 +156,7 @@ def render(request, name, **ctx):
     ctx.setdefault("fmt_price", lambda credits: currency.format_price(credits, cur))
     ctx.setdefault("fmt_price_brl", lambda cents: currency.format_price_from_brl(cents, cur))
     ctx.setdefault("fmt_brl", lambda credits: currency.format_price(credits, "BRL"))
+    ctx.setdefault("fmt_usd", lambda credits: currency.format_price(credits, "USD"))
     ctx.setdefault("tool_desc", lambda tool: tools_builtin.tool_description(tool, locale))
     ctx.setdefault("param_desc", lambda slug, p: tools_builtin.param_description(slug, p, locale))
     ctx.setdefault("base_url", SITE_URL)

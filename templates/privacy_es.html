@@ -12,7 +12,7 @@
   <li><strong>Cuenta:</strong> email, nombre opcional y la contraseña guardada solo como hash (PBKDF2-SHA256 con sal). Nunca guardamos la contraseña en texto.</li>
   <li><strong>Credenciales:</strong> las API keys y sesiones se guardan solo como hash SHA-256. Mostramos la API key completa una única vez; después, solo los primeros y últimos caracteres.</li>
   <li><strong>Uso:</strong> de cada llamada guardamos la herramienta, fecha, costo, duración, resultado (éxito o error) y los <em>nombres</em> de los parámetros enviados. Los <em>valores</em> de los parámetros y las respuestas de las herramientas no se almacenan.</li>
-  <li><strong>Financiero:</strong> extracto de créditos (recargas, llamadas, bonos, ganancias, retiros) y, al pedir un retiro, la clave Pix informada.</li>
+  <li><strong>Financiero:</strong> extracto de créditos (recargas, llamadas, bonos, ganancias, retiros) y, al pedir un retiro, la clave Pix o el e-mail de la cuenta PayPal informados.</li>
   <li><strong>Invitaciones:</strong> qué cuenta te invitó. Quien invitó ve solo tu email enmascarado (ej.: <code class="inline">an***@dominio.com</code>), la fecha de registro y el total gastado.</li>
   <li><strong>Técnicos:</strong> dirección IP y user agent en los logs del servidor y, temporalmente en memoria, para limitar intentos de inicio de sesión y registro.</li>
 </ul>
@@ -35,7 +35,7 @@ Estos conteos son agregados: no guardamos IP, navegador ni páginas visitadas, y
 <p>Cuando llamas una herramienta, los parámetros enviados se transmiten al servicio que la ejecuta: APIs públicas usadas por las herramientas nativas (Wikipedia, Open-Meteo, open.er-api.com o el sitio indicado en <code class="inline">url.fetch</code>) o el endpoint del publisher que creó la herramienta. Esos servicios tienen sus propias políticas. No envíes datos personales o confidenciales a herramientas en las que no confías.</p>
 
 <h2>5. Compartición</h2>
-<p>Compartimos datos solo con: proveedores de infraestructura y hosting necesarios para operar el servicio; Stripe, que procesa las recargas (los datos de la tarjeta van directo a Stripe y no pasan por Tollbit); la institución financiera que procesa los Pix de retiro; y autoridades, cuando la ley lo exija.</p>
+<p>Compartimos datos solo con: proveedores de infraestructura y hosting necesarios para operar el servicio; Stripe, que procesa las recargas (los datos de la tarjeta van directo a Stripe y no pasan por Tollbit); la institución financiera que procesa los Pix de retiro y PayPal, en los retiros internacionales; y autoridades, cuando la ley lo exija.</p>
 
 <h2>6. Retención</h2>
 <p>Los datos de la cuenta y el extracto financiero se conservan mientras la cuenta exista y, después, durante el plazo exigido por la legislación fiscal y contable. Las sesiones vencen en 30 días. Los logs técnicos se conservan durante el período necesario para la seguridad y exigido por el Marco Civil de Internet de Brasil.</p>

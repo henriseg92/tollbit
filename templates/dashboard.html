@@ -110,7 +110,7 @@
 </div>
 
 <h2 class="section-title">{{ t('dash.my_tools') }}</h2>
-<p class="dim" style="font-size:14px;margin:-6px 0 12px">{{ t('dash.my_tools_help', pct=econ.publisher_pct) }} <a href="#" class="gp-link" data-open-gp>{{ t('gp.link') }} →</a></p>
+<p class="dim" style="font-size:14px;margin:-6px 0 12px">{{ t('dash.my_tools_help', pct=econ.publisher_pct) }} <a href="/withdrawals" class="gp-link">{{ t('gp.link') }} →</a></p>
 {% if my_tools %}
 <div class="grid grid-2">
   {% for tl in my_tools %}
@@ -135,7 +135,6 @@
        "endpoint_url":"https://api.example.com/run","description":"Does X"}'</pre>
 </div>
 {% endif %}
-{% with auto_open = false %}{% include "_global_payouts_modal.html" %}{% endwith %}
 {% endblock %}
 
 {% block scripts %}

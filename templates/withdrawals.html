@@ -3,14 +3,13 @@
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block content %}
 <h1 class="page-title">{{ t('wd.title') }} <span class="dim page-sub">{{ t('wd.sub') }}</span></h1>
-<div class="notice">{{ t('wd.br_only') }} <a href="#" class="gp-link" data-open-gp>{{ t('gp.link') }} →</a></div>
-{% with auto_open = (currency != 'BRL') %}{% include "_global_payouts_modal.html" %}{% endwith %}
+<div class="notice">{{ t('wd.methods_info') }}</div>
 
 <div class="stats-strip">
-  <div class="stat"><div class="num">{{ user.balance_credits | num }}</div><div class="lbl">{{ t('wd.balance') }}</div><div class="sub">{{ fmt_brl(user.balance_credits) }}</div></div>
-  <div class="stat"><div class="num">{{ withdrawable | num }}</div><div class="lbl">{{ t('wd.withdrawable') }}</div><div class="sub">{{ fmt_brl(withdrawable) }}</div></div>
-  <div class="stat"><div class="num">{{ on_hold | num }}</div><div class="lbl">{{ t('wd.on_hold', days=econ.hold_days) }}</div><div class="sub">{{ fmt_brl(on_hold) }}</div></div>
-  <div class="stat"><div class="num">{{ min_credits | num }}</div><div class="lbl">{{ t('wd.minimum') }}</div><div class="sub">{{ fmt_brl(min_credits) }}</div></div>
+  <div class="stat"><div class="num">{{ user.balance_credits | num }}</div><div class="lbl">{{ t('wd.balance') }}</div><div class="sub">{{ fmt_price(user.balance_credits) }}</div></div>
+  <div class="stat"><div class="num">{{ withdrawable | num }}</div><div class="lbl">{{ t('wd.withdrawable') }}</div><div class="sub">{{ fmt_price(withdrawable) }}</div></div>
+  <div class="stat"><div class="num">{{ on_hold | num }}</div><div class="lbl">{{ t('wd.on_hold', days=econ.hold_days) }}</div><div class="sub">{{ fmt_price(on_hold) }}</div></div>
+  <div class="stat"><div class="num">{{ min_credits | num }}</div><div class="lbl">{{ t('wd.minimum') }}</div><div class="sub">{{ fmt_price(min_credits) }}</div></div>
 </div>
 
 <div class="grid grid-2">
@@ -21,9 +20,21 @@
       <label for="wcredits">{{ t('wd.amount') }}</label>
       <input id="wcredits" name="credits" type="number" min="{{ min_credits }}" max="{{ withdrawable }}" step="1" required
              placeholder="{{ min_credits }}" {% if withdrawable < min_credits %}disabled{% endif %}>
-      <label for="wkey">{{ t('wd.pix_key') }}</label>
-      <input id="wkey" name="pix_key" maxlength="77" autocomplete="off" required placeholder="{{ t('wd.pix_placeholder') }}"
-             {% if withdrawable < min_credits %}disabled{% endif %}>
+      {% set default_method = 'pix' if currency == 'BRL' else 'paypal' %}
+      <label>{{ t('wd.method') }}</label>
+      <div class="method-pick">
+        <label><input type="radio" name="method" value="pix" {% if default_method == 'pix' %}checked{% endif %} {% if withdrawable < min_credits %}disabled{% endif %}> {{ t('wd.method_pix') }}</label>
+        <label><input type="radio" name="method" value="paypal" {% if default_method == 'paypal' %}checked{% endif %} {% if withdrawable < min_credits %}disabled{% endif %}> {{ t('wd.method_paypal') }}</label>
+      </div>
+      <div id="f-pix" {% if default_method != 'pix' %}hidden{% endif %}>
+        <label for="wkey">{{ t('wd.pix_key') }}</label>
+        <input id="wkey" name="pix_key" maxlength="77" autocomplete="off" placeholder="{{ t('wd.pix_placeholder') }}" {% if withdrawable < min_credits %}disabled{% endif %}>
+      </div>
+      <div id="f-paypal" {% if default_method != 'paypal' %}hidden{% endif %}>
+        <label for="wpaypal">{{ t('wd.paypal_email') }}</label>
+        <input id="wpaypal" name="paypal_email" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com" {% if withdrawable < min_credits %}disabled{% endif %}>
+        <p class="dim" style="font-size:13px;margin-top:6px">{{ t('wd.paypal_note') }}</p>
+      </div>
       <button class="btn btn-primary" type="submit" style="margin-top:18px;width:100%" {% if withdrawable < min_credits %}disabled{% endif %}>{{ t('wd.submit') }}</button>
     </form>
     <div id="wmsg" style="margin-top:12px;font-size:14px"></div>
@@ -36,8 +47,8 @@
       {% for w in withdrawals %}
       <tr>
         <td class="dim">{{ w.id }}</td>
-        <td class="price-tag">{{ fmt_brl(w.credits) }}</td>
-        <td>Pix</td>
+        <td class="price-tag">{{ fmt_price(w.credits) }}</td>
+        <td>{{ 'PayPal' if w.method == 'paypal' else 'Pix' }}</td>
         <td><span class="tag {{ w.status }}">{{ t('status.' ~ w.status) }}</span></td>
         <td class="dim">{{ w.created_at[:10] }}</td>
       </tr>
@@ -51,12 +62,20 @@
 
 {% block scripts %}
 <script>
+document.querySelectorAll('input[name=method]').forEach((r) => r.addEventListener('change', () => {
+  const m = document.querySelector('input[name=method]:checked').value;
+  document.getElementById('f-pix').hidden = m !== 'pix';
+  document.getElementById('f-paypal').hidden = m !== 'paypal';
+}));
 document.getElementById('wform').addEventListener('submit', async (e) => {
   e.preventDefault();
   const fd = new FormData(e.target);
   const msg = document.getElementById('wmsg');
   msg.className = ''; msg.textContent = {{ t('wd.sending') | tojson }};
-  const res = await tbPost('/api/v1/withdrawals', {credits: parseInt(fd.get('credits'), 10), method: 'pix', pix_key: fd.get('pix_key')});
+  const method = fd.get('method') || 'pix';
+  const body = {credits: parseInt(fd.get('credits'), 10), method};
+  if (method === 'paypal') body.paypal_email = fd.get('paypal_email'); else body.pix_key = fd.get('pix_key');
+  const res = await tbPost('/api/v1/withdrawals', body);
   const data = await res.json().catch(() => ({}));
   if (res.ok) {
     msg.className = 'notice ok';
