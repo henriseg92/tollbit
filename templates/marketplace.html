@@ -1,23 +1,23 @@
 {% extends "base.html" %}
-{% block title %}Marketplace — Tollbit{% endblock %}
+{% block title %}{{ t('marketplace.title') }} — Tollbit{% endblock %}
 {% block content %}
-<h1 style="font-size:20px;margin-bottom:4px">Marketplace</h1>
-<p class="dim" style="margin-bottom:20px">ferramentas pagas por chamada — built-in e publicadas pela comunidade (publishers ganham 80%)</p>
+<h1 style="font-size:20px;margin-bottom:4px">{{ t('marketplace.title') }}</h1>
+<p class="dim" style="margin-bottom:20px">{{ t('marketplace.sub') }}</p>
 {% if tools %}
 <div class="grid grid-3">
-  {% for t in tools %}
-  <a class="tool-card" href="/tools/{{ t.slug }}">
-    <span class="slug">{{ t.slug }}</span>
-    <span class="tag {{ t.kind }}">{{ t.kind }}</span>
-    <span class="desc">{{ (t.description or t.name)[:120] }}</span>
+  {% for t_ in tools %}
+  <a class="tool-card" href="/tools/{{ t_.slug }}">
+    <span class="slug">{{ t_.slug }}</span>
+    <span class="tag {{ t_.kind }}">{{ t_.kind }}</span>
+    <span class="desc">{{ (t_.description or t_.name)[:120] }}</span>
     <div class="meta">
-      <span class="price-tag">{{ t.price_credits }} cr</span>
-      <span class="dim">{{ t.call_count }} chamadas</span>
+      <span class="price-tag">{{ fmt_price(t_.price_credits) }}</span>
+      <span class="dim">{{ t_.call_count }} {{ t('marketplace.calls') }}</span>
     </div>
   </a>
   {% endfor %}
 </div>
 {% else %}
-<p class="dim">nenhuma ferramenta ainda.</p>
+<p class="dim">{{ t('marketplace.empty') }}</p>
 {% endif %}
 {% endblock %}
