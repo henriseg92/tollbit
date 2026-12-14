@@ -9,6 +9,7 @@ a background refresher keeps them current (start_fx_refresher).
 
 detect_currency: cookie `cur` > ?cur= > locale default (pt->BRL, es->ARS) > USD.
 """
+import re
 import json
 import logging
 import os
@@ -66,6 +67,36 @@ def format_price(credits, currency="USD"):
     return _fmt(brl_to(credits / 100.0, code), code)
 
 
+_BRL_AMOUNT = re.compile(r"R\$ ?(\d[\d.,]*\d|\d)")
+
+
+def _parse_brl(txt):
+    """'0.01' / '0,01' / '10' / '1.000,00' / '1,000.00' -> float."""
+    last = max(txt.rfind("."), txt.rfind(","))
+    if last < 0:
+        return float(txt)
+    if len(txt) - last - 1 == 3:          # '1.000' -> thousands separator only
+        return float(re.sub(r"[.,]", "", txt))
+    whole, frac = re.sub(r"[.,]", "", txt[:last]), txt[last + 1:]
+    return float(f"{whole}.{frac}")
+
+
+def annotate_brl(text, currency="USD"):
+    """Add the converted value after every 'R$ x' in a sentence when the
+    visitor uses another currency: 'R$ 10' -> 'R$ 10 ≈ US$ 1.74'."""
+    code = _norm(currency) or "USD"
+    if code == "BRL" or "R$" not in text:
+        return text
+
+    def repl(m):
+        try:
+            value = _parse_brl(m.group(1))
+        except ValueError:
+            return m.group(0)
+        return f"{m.group(0)} ≈ {_fmt(brl_to(value, code), code)}"
+    return _BRL_AMOUNT.sub(repl, text)
+
+
 def format_price_from_brl(cents_brl, currency="USD"):
     """Convert a BRL-cent amount (packs, revenue) to `currency` for display."""
     code = _norm(currency) or "USD"
@@ -86,8 +117,39 @@ def detect_currency(request):
         code = None
     if code:
         return code
+    code = _from_accept_language(request.headers.get("accept-language", ""))
+    if code:
+        return code
     locale = getattr(request.state, "locale", "en")
     return _LOCALE_DEFAULT.get(locale, "USD")
+
+
+# country (region subtag of Accept-Language) -> currency
+_EURO = ("AT", "BE", "CY", "DE", "EE", "ES", "FI", "FR", "GR", "HR", "IE", "IT", "LT", "LU", "LV",
+         "MT", "NL", "PT", "SI", "SK")
+_REGION = {"BR": "BRL", "AR": "ARS", "MX": "MXN", "US": "USD", **{c: "EUR" for c in _EURO}}
+# languages spoken mostly in the euro area, when the browser sends no region
+_LANG_EUR = ("de", "fr", "it", "nl", "fi", "el", "et", "lv", "lt", "sk", "sl", "mt", "ga")
+
+
+def _from_accept_language(header):
+    """Currency from the browser's preferred languages: 'es-MX' -> MXN,
+    'pt-PT' -> EUR, 'de' -> EUR. The first tag that maps wins; None if none."""
+    for part in str(header or "").split(",")[:6]:
+        tag = part.split(";")[0].strip().replace("_", "-")
+        if not tag:
+            continue
+        bits = tag.split("-")
+        lang, region = bits[0].lower(), (bits[1].upper() if len(bits) > 1 and len(bits[1]) == 2 else "")
+        if region in _REGION:
+            return _REGION[region]
+        if region:
+            return None if lang in ("en", "pt", "es") else ("EUR" if lang in _LANG_EUR else None)
+        if lang in _LANG_EUR:
+            return "EUR"
+        if lang in ("en", "pt", "es"):
+            return None
+    return None
 
 
 def currency_options():

@@ -184,3 +184,45 @@ def execute_tool(slug, params):
         return t["fn"](params)
     except Exception as e:  # never let a tool bug turn into a 500 without refund
         return _err(f"tool error: {type(e).__name__}")
+
+
+# ---------- translations of the built-in tools' texts (en is the source) ----------
+TOOL_I18N = {
+    "pt": {
+        "time.now": ("Data e hora atuais em UTC, timestamp unix e semana ISO.", {}),
+        "text.stats": ("Contagem de palavras, caracteres e linhas, sha256, base64 e tempo de leitura de um texto.",
+                       {"text": "Texto de entrada"}),
+        "hash.text": ("Hashes MD5, SHA1, SHA256 e SHA512 de um texto.", {"text": "Texto de entrada"}),
+        "url.fetch": ("Busca qualquer URL: status, título, meta description, contagem de palavras e os primeiros 2000 caracteres.",
+                      {"url": "URL absoluta http(s)"}),
+        "wiki.search": ("Pesquisa na Wikipedia e traz o resumo do melhor resultado. Ótimo para dar contexto a agentes.",
+                        {"query": "Termo de busca", "lang": "Código do idioma (pt, en...)"}),
+        "currency.convert": ("Converte valores entre moedas com cotações atualizadas.",
+                             {"amount": "Valor a converter", "from": "Moeda de origem (USD, BRL...)", "to": "Moeda de destino"}),
+        "weather.now": ("Clima atual de qualquer cidade.", {"city": "Nome da cidade"}),
+    },
+    "es": {
+        "time.now": ("Fecha y hora actuales en UTC, timestamp unix y semana ISO.", {}),
+        "text.stats": ("Conteo de palabras, caracteres y líneas, sha256, base64 y tiempo de lectura de un texto.",
+                       {"text": "Texto de entrada"}),
+        "hash.text": ("Hashes MD5, SHA1, SHA256 y SHA512 de un texto.", {"text": "Texto de entrada"}),
+        "url.fetch": ("Obtiene cualquier URL: estado, título, meta description, conteo de palabras y los primeros 2000 caracteres.",
+                      {"url": "URL absoluta http(s)"}),
+        "wiki.search": ("Busca en Wikipedia y devuelve el resumen del mejor resultado. Ideal para dar contexto a agentes.",
+                        {"query": "Término de búsqueda", "lang": "Código de idioma (pt, en...)"}),
+        "currency.convert": ("Convierte montos entre monedas con cotizaciones actualizadas.",
+                             {"amount": "Monto a convertir", "from": "Moneda de origen (USD, BRL...)", "to": "Moneda de destino"}),
+        "weather.now": ("Clima actual de cualquier ciudad.", {"city": "Nombre de la ciudad"}),
+    },
+}
+
+
+def tool_description(tool, locale):
+    """Description of a tool row in `locale`; publisher tools keep their own text."""
+    entry = TOOL_I18N.get(locale, {}).get(tool["slug"]) if tool["kind"] == "builtin" else None
+    return entry[0] if entry else (tool["description"] or tool["name"])
+
+
+def param_description(slug, param, locale):
+    entry = TOOL_I18N.get(locale, {}).get(slug)
+    return (entry[1].get(param["name"]) if entry else None) or param.get("desc", "")

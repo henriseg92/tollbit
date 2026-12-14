@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Política de Privacidad — Tollbit{% endblock %}
+{% block content %}
+<article class="prose">
+<h1 class="page-title">Política de Privacidad</h1>
+<p class="updated">Última actualización: 14 de diciembre de 2026 · Se aplica a {{ site_url }} y a la API · Esta es una traducción. Si difiere de la <a href="/privacy?lang=pt">versión en portugués (Brasil)</a>, prevalece la versión en portugués.</p>
+
+<p>Esta política explica qué datos trata Tollbit, por qué, durante cuánto tiempo y cuáles son tus derechos, según la Ley General de Protección de Datos de Brasil (Ley 13.709/2018 — LGPD).</p>
+
+<h2>1. Datos que tratamos</h2>
+<ul>
+  <li><strong>Cuenta:</strong> email, nombre opcional y la contraseña guardada solo como hash (PBKDF2-SHA256 con sal). Nunca guardamos la contraseña en texto.</li>
+  <li><strong>Credenciales:</strong> las API keys y sesiones se guardan solo como hash SHA-256. Mostramos la API key completa una única vez; después, solo los primeros y últimos caracteres.</li>
+  <li><strong>Uso:</strong> de cada llamada guardamos la herramienta, fecha, costo, duración, resultado (éxito o error) y los <em>nombres</em> de los parámetros enviados. Los <em>valores</em> de los parámetros y las respuestas de las herramientas no se almacenan.</li>
+  <li><strong>Financiero:</strong> extracto de créditos (recargas, llamadas, bonos, ganancias, retiros) y, al pedir un retiro, la clave Pix informada.</li>
+  <li><strong>Invitaciones:</strong> qué cuenta te invitó. Quien invitó ve solo tu email enmascarado (ej.: <code class="inline">an***@dominio.com</code>), la fecha de registro y el total gastado.</li>
+  <li><strong>Técnicos:</strong> dirección IP y user agent en los logs del servidor y, temporalmente en memoria, para limitar intentos de inicio de sesión y registro.</li>
+</ul>
+
+<h2>2. Para qué los usamos</h2>
+<ul>
+  <li>Prestar el servicio: autenticar, ejecutar y cobrar las llamadas, pagar a publishers e invitaciones (ejecución de contrato).</li>
+  <li>Prevenir fraude y abuso: límites de intentos, revisión de retiros y retención de ganancias (interés legítimo).</li>
+  <li>Cumplir obligaciones legales y fiscales sobre pagos (obligación legal).</li>
+</ul>
+<p>No vendemos datos, no usamos cookies de rastreo ni de publicidad y no cargamos scripts ni fuentes de terceros en las páginas.</p>
+
+<h2>3. Cookies</h2>
+<p>Usamos solo cookies necesarias: <code class="inline">tollbit_session</code> (sesión, HttpOnly, Secure, 30 días), <code class="inline">lang</code> (idioma) y <code class="inline">cur</code> (moneda de visualización).
+Para medir nuestro propio sitio, sin terceros, usamos además <code class="inline">tb_v</code> (cuenta una visita por día, 24 horas) y
+<code class="inline">tb_src</code> (guarda el sitio de origen o el <code class="inline">utm_source</code> del enlace, 30 días).
+Estos conteos son agregados: no guardamos IP, navegador ni páginas visitadas, y las visitas no se vinculan a cuentas; en el registro guardamos solo ese origen.</p>
+
+<h2>4. Herramientas de terceros</h2>
+<p>Cuando llamas una herramienta, los parámetros enviados se transmiten al servicio que la ejecuta: APIs públicas usadas por las herramientas nativas (Wikipedia, Open-Meteo, open.er-api.com o el sitio indicado en <code class="inline">url.fetch</code>) o el endpoint del publisher que creó la herramienta. Esos servicios tienen sus propias políticas. No envíes datos personales o confidenciales a herramientas en las que no confías.</p>
+
+<h2>5. Compartición</h2>
+<p>Compartimos datos solo con: proveedores de infraestructura y hosting necesarios para operar el servicio; Stripe, que procesa las recargas (los datos de la tarjeta van directo a Stripe y no pasan por Tollbit); la institución financiera que procesa los Pix de retiro; y autoridades, cuando la ley lo exija.</p>
+
+<h2>6. Retención</h2>
+<p>Los datos de la cuenta y el extracto financiero se conservan mientras la cuenta exista y, después, durante el plazo exigido por la legislación fiscal y contable. Las sesiones vencen en 30 días. Los logs técnicos se conservan durante el período necesario para la seguridad y exigido por el Marco Civil de Internet de Brasil.</p>
+
+<h2>7. Seguridad</h2>
+<p>Tráfico solo vía HTTPS (HSTS), contraseñas y credenciales almacenadas como hash, protección contra CSRF y SSRF, cabeceras de seguridad y límites de intentos. Ningún sistema es infalible: si sospechas que tu API key se filtró, genera otra en el panel — la anterior deja de funcionar al instante.</p>
+
+<h2>8. Tus derechos</h2>
+<p>Puedes pedir confirmación, acceso, corrección, portabilidad o eliminación de tus datos, y revocar consentimientos, escribiendo a <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>. Respondemos en hasta 15 días. También puedes reclamar ante la autoridad de protección de datos de Brasil (ANPD).</p>
+
+<h2>9. Cambios</h2>
+<p>Los cambios relevantes se avisarán en el sitio con antelación. La fecha en la parte superior indica la versión vigente.</p>
+</article>
+{% endblock %}

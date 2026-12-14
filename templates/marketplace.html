@@ -9,7 +9,7 @@
   <a class="tool-card" href="/tools/{{ tl.slug }}">
     <span class="slug">{{ tl.slug }}</span>
     <span class="tag {{ tl.kind }}">{{ t('marketplace.' ~ tl.kind) }}</span>
-    <span class="desc">{{ (tl.description or tl.name)[:140] }}</span>
+    <span class="desc">{{ tool_desc(tl)[:140] }}</span>
     <div class="meta">
       <span class="price-tag">{{ tl.price_credits | num }} cr · {{ fmt_price(tl.price_credits) }}</span>
       <span class="dim">{{ tl.call_count | num }} {{ t('marketplace.calls') }}</span>

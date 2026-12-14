@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ tool.name }} — Tollbit{% endblock %}
-{% block description %}{{ (tool.description or tool.name)[:150] }}{% endblock %}
+{% block description %}{{ tool_desc(tool)[:150] }}{% endblock %}
 {% block content %}
 <h1 class="page-title">{{ tool.name }}</h1>
 <p class="dim" style="margin-bottom:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
@@ -9,13 +9,13 @@
   <span class="price-tag">{{ tool.price_credits | num }} cr ({{ fmt_price(tool.price_credits) }}) {{ t('tool.per_call') }}</span>
   <span>· {{ tool.call_count | num }} {{ t('tool.calls') }}</span>
 </p>
-<p style="margin-bottom:20px;max-width:760px">{{ tool.description }}</p>
+<p style="margin-bottom:20px;max-width:760px">{{ tool_desc(tool) }}</p>
 
 {% if params %}
 <div class="panel">
   <h3>{{ t('tool.inputs') }}</h3>
   <ul class="param-list">
-    {% for p in params %}<li><code>{{ p.name }}</code> <span class="dim">({{ p.type }}, {{ t('tool.required') if p.required else t('tool.optional') }})</span> — {{ p.desc }}</li>{% endfor %}
+    {% for p in params %}<li><code>{{ p.name }}</code> <span class="dim">({{ p.type }}, {{ t('tool.required') if p.required else t('tool.optional') }})</span> — {{ param_desc(tool.slug, p) }}</li>{% endfor %}
   </ul>
 </div>
 {% endif %}

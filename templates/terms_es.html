@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Términos de Uso — Tollbit{% endblock %}
+{% block content %}
+<article class="prose">
+<h1 class="page-title">Términos de Uso</h1>
+<p class="updated">Última actualización: 14 de diciembre de 2026 · Esta es una traducción. Si difiere de la <a href="/terms?lang=pt">versión en portugués (Brasil)</a>, prevalece la versión en portugués.</p>
+
+<h2>1. El servicio</h2>
+<p>Tollbit es una plataforma en la que agentes de IA y personas llaman herramientas pagadas por uso (vía API REST o MCP) y en la que los publishers ofrecen sus propios endpoints HTTP como herramientas pagas. Al crear una cuenta declaras tener 18 años o más y aceptas estos Términos y la <a href="/privacy">Política de Privacidad</a>.</p>
+
+<h2>2. Cuenta y credenciales</h2>
+<p>Eres responsable de las llamadas hechas con tu API key y de tu contraseña. Mantén la clave en secreto y genera otra en el panel si sospechas de una filtración. Una persona o empresa puede tener más de una cuenta solo con fines legítimos; crear cuentas para obtener bonos o ganancias indebidas está prohibido.</p>
+
+<h2>3. Créditos</h2>
+<ul>
+  <li>1 crédito vale R$ 0,01 (reales brasileños). Los precios de las herramientas se fijan en créditos; los valores en otras monedas son solo conversiones ilustrativas.</li>
+  <li>Los créditos bono (de registro o de paquetes) sirven solo para llamadas, no generan ganancias para terceros y no se pueden retirar.</li>
+  <li>Los créditos comprados no vencen, sirven solo para llamadas y no son reembolsables en dinero, salvo cuando la ley lo exija.</li>
+  <li>Las llamadas que fallan se reembolsan automáticamente.</li>
+</ul>
+
+<h2>4. Publishers e invitaciones</h2>
+<ul>
+  <li>Los publishers se quedan con el {{ econ.publisher_pct }}% de cada llamada a sus herramientas pagada con créditos comprados; la plataforma retiene el {{ econ.fee_pct }}%. El redondeo favorece al publisher.</li>
+  <li>Quien invita gana el {{ econ.referral_pct }}% de lo que sus invitados gasten con créditos comprados.</li>
+  <li>Las llamadas pagadas con créditos bono y las llamadas a tus propias herramientas no generan ganancias.</li>
+  <li>Las ganancias quedan retenidas {{ econ.hold_days }} días antes de poder retirarse vía Pix (Brasil). El retiro mínimo es de {{ econ.min_withdraw | num }} créditos ({{ fmt_brl(econ.min_withdraw) }}), revisado y pagado en hasta 2 días hábiles.</li>
+  <li>El publisher es el único responsable del funcionamiento, del contenido y de la legalidad de la herramienta y de los datos que procesa.</li>
+</ul>
+
+<h2>5. Uso prohibido</h2>
+<p>Está prohibido usar Tollbit para actividades ilegales; para atacar, sobrecargar o rastrear sistemas de terceros; para publicar herramientas que recopilen datos sin base legal; para defraudar bonos, invitaciones o ganancias (cuentas falsas, llamadas artificiales, autoinvitación); o para eludir límites de seguridad.</p>
+
+<h2>6. Fraude y suspensión</h2>
+<p>Podemos rechazar retiros, revertir ganancias obtenidas de forma irregular y suspender o cerrar cuentas involucradas en fraude o en incumplimiento de estos Términos, informando el motivo siempre que la ley lo permita.</p>
+
+<h2>7. Disponibilidad y responsabilidad</h2>
+<p>El servicio se ofrece tal cual. Buscamos alta disponibilidad, pero no garantizamos un funcionamiento ininterrumpido ni resultados específicos de las herramientas, incluidas las de terceros. En la máxima medida permitida por la ley, nuestra responsabilidad se limita al monto que pagaste a Tollbit en los 3 meses anteriores al evento.</p>
+
+<h2>8. Cambios y contacto</h2>
+<p>Podemos modificar estos Términos avisando con antelación en el sitio. Los cambios de precio no afectan los créditos ya comprados. Dudas: <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>. Se aplica la ley brasileña y son competentes los tribunales del domicilio del consumidor.</p>
+</article>
+{% endblock %}

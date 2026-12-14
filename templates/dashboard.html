@@ -12,10 +12,10 @@
   <div class="stat">
     <div class="num">{{ user.balance_credits | num }}</div>
     <div class="lbl">{{ t('dash.balance') }}</div>
-    <div class="sub">{{ fmt_brl(user.balance_credits) }}{% if user.bonus_credits %} · {{ t('dash.of_which_bonus', n=(user.bonus_credits | num)) }}{% endif %}</div>
+    <div class="sub">{{ fmt_price(user.balance_credits) }}{% if user.bonus_credits %} · {{ t('dash.of_which_bonus', n=(user.bonus_credits | num)) }}{% endif %}</div>
   </div>
-  <div class="stat"><div class="num">{{ user.total_spent_credits | num }}</div><div class="lbl">{{ t('dash.spent') }}</div><div class="sub">{{ fmt_brl(user.total_spent_credits) }}</div></div>
-  <div class="stat"><div class="num">{{ user.total_earned_credits | num }}</div><div class="lbl">{{ t('dash.earned') }}</div><div class="sub">{{ fmt_brl(user.total_earned_credits) }}</div></div>
+  <div class="stat"><div class="num">{{ user.total_spent_credits | num }}</div><div class="lbl">{{ t('dash.spent') }}</div><div class="sub">{{ fmt_price(user.total_spent_credits) }}</div></div>
+  <div class="stat"><div class="num">{{ user.total_earned_credits | num }}</div><div class="lbl">{{ t('dash.earned') }}</div><div class="sub">{{ fmt_price(user.total_earned_credits) }}</div></div>
   <div class="stat"><a href="/withdrawals" style="color:inherit;text-decoration:none"><div class="num">{{ withdrawable | num }}</div><div class="lbl">{{ t('dash.withdrawable') }} →</div><div class="sub">{{ fmt_brl(withdrawable) }}</div></a></div>
 </div>
 
@@ -96,7 +96,7 @@
     </div>
   </div>
   <p class="dim" style="font-size:14px;margin-bottom:14px">{{ t('dash.ref_help', pct=econ.referral_pct) }}
-    <strong style="color:var(--text)">{{ t('dash.ref_earned') }}: {{ referral_earned | num }} cr ({{ fmt_brl(referral_earned) }})</strong></p>
+    <strong style="color:var(--text)">{{ t('dash.ref_earned') }}: {{ referral_earned | num }} cr ({{ fmt_price(referral_earned) }})</strong></p>
   {% if referred %}
   <div class="table-wrap"><table>
     <tr><th>{{ t('dash.ref_who') }}</th><th>{{ t('dash.ref_spent') }}</th><th>{{ t('dash.ref_since') }}</th></tr>

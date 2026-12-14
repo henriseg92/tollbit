@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Privacy Policy — Tollbit{% endblock %}
+{% block content %}
+<article class="prose">
+<h1 class="page-title">Privacy Policy</h1>
+<p class="updated">Last updated: December 14, 2026 · Applies to {{ site_url }} and the API · This is a translation. If it differs from the <a href="/privacy?lang=pt">Portuguese (Brazil) version</a>, the Portuguese version prevails.</p>
+
+<p>This policy explains what data Tollbit processes, why, for how long and what your rights are, under Brazil's General Data Protection Law (Law 13,709/2018 — LGPD).</p>
+
+<h2>1. Data we process</h2>
+<ul>
+  <li><strong>Account:</strong> email, optional name and the password stored only as a hash (salted PBKDF2-SHA256). We never store the password in plain text.</li>
+  <li><strong>Credentials:</strong> API keys and sessions are stored only as SHA-256 hashes. We show the full API key once; after that, only its first and last characters.</li>
+  <li><strong>Usage:</strong> for each call we store the tool, date, cost, duration, result (success or error) and the <em>names</em> of the parameters sent. Parameter <em>values</em> and tool responses are not stored.</li>
+  <li><strong>Financial:</strong> credit statement (top-ups, calls, bonuses, earnings, withdrawals) and, when you request a withdrawal, the Pix key you provide.</li>
+  <li><strong>Referrals:</strong> which account referred you. The referrer only sees your masked email (e.g. <code class="inline">an***@domain.com</code>), signup date and total spent.</li>
+  <li><strong>Technical:</strong> IP address and user agent in server logs and, temporarily in memory, to limit login and signup attempts.</li>
+</ul>
+
+<h2>2. Why we use it</h2>
+<ul>
+  <li>To provide the service: authenticate, run and bill calls, pay publishers and referrals (performance of a contract).</li>
+  <li>To prevent fraud and abuse: attempt limits, withdrawal review and earnings hold (legitimate interest).</li>
+  <li>To meet legal and tax obligations related to payments (legal obligation).</li>
+</ul>
+<p>We do not sell data, do not use tracking or advertising cookies and do not load third-party scripts or fonts on our pages.</p>
+
+<h2>3. Cookies</h2>
+<p>We only use necessary cookies: <code class="inline">tollbit_session</code> (session, HttpOnly, Secure, 30 days), <code class="inline">lang</code> (language) and <code class="inline">cur</code> (display currency).
+To measure our own site, without third parties, we also use <code class="inline">tb_v</code> (counts one visit per day, 24 hours) and
+<code class="inline">tb_src</code> (stores the referring site or the link's <code class="inline">utm_source</code>, 30 days).
+These counts are aggregated: we do not store IP, browser or pages visited, and visits are not linked to accounts; at signup we only record that source.</p>
+
+<h2>4. Third-party tools</h2>
+<p>When you call a tool, the parameters you send are passed to the service that runs it: public APIs used by the built-in tools (Wikipedia, Open-Meteo, open.er-api.com or the site given to <code class="inline">url.fetch</code>) or the endpoint of the publisher who created the tool. These services have their own policies. Do not send personal or confidential data to tools you do not trust.</p>
+
+<h2>5. Sharing</h2>
+<p>We only share data with: infrastructure and hosting providers needed to run the service; Stripe, which processes top-ups (card details go straight to Stripe and never pass through Tollbit); the financial institution that processes Pix withdrawals; and authorities, when required by law.</p>
+
+<h2>6. Retention</h2>
+<p>Account data and the financial statement are kept while the account exists and, afterwards, for the period required by tax and accounting law. Sessions expire after 30 days. Technical logs are kept for the period needed for security and required by Brazil's Internet Civil Framework (Marco Civil da Internet).</p>
+
+<h2>7. Security</h2>
+<p>HTTPS-only traffic (HSTS), passwords and credentials stored as hashes, CSRF and SSRF protection, security headers and attempt limits. No system is infallible: if you suspect your API key leaked, generate a new one in the dashboard — the old one stops working immediately.</p>
+
+<h2>8. Your rights</h2>
+<p>You can ask for confirmation, access, correction, portability or deletion of your data, and withdraw consent, by writing to <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>. We answer within 15 days. You can also complain to Brazil's data protection authority (ANPD).</p>
+
+<h2>9. Changes</h2>
+<p>Relevant changes will be announced on the site in advance. The date at the top shows the version in force.</p>
+</article>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Terms of Use — Tollbit{% endblock %}
+{% block content %}
+<article class="prose">
+<h1 class="page-title">Terms of Use</h1>
+<p class="updated">Last updated: December 14, 2026 · This is a translation. If it differs from the <a href="/terms?lang=pt">Portuguese (Brazil) version</a>, the Portuguese version prevails.</p>
+
+<h2>1. The service</h2>
+<p>Tollbit is a platform where AI agents and people call pay-per-use tools (via REST API or MCP) and where publishers offer their own HTTP endpoints as paid tools. By creating an account you state that you are 18 or older and accept these Terms and the <a href="/privacy">Privacy Policy</a>.</p>
+
+<h2>2. Account and credentials</h2>
+<p>You are responsible for the calls made with your API key and for your password. Keep the key secret and generate a new one in the dashboard if you suspect a leak. A person or company may keep more than one account only for legitimate purposes; creating accounts to obtain bonuses or undue earnings is forbidden.</p>
+
+<h2>3. Credits</h2>
+<ul>
+  <li>1 credit is worth R$ 0.01 (Brazilian reais). Tool prices are set in credits; amounts in other currencies are illustrative conversions only.</li>
+  <li>Bonus credits (from signup or packs) can only be used for calls, generate no earnings for others and cannot be withdrawn.</li>
+  <li>Purchased credits do not expire, can only be used for calls and are not refundable in cash, except where the law requires.</li>
+  <li>Failed calls are refunded automatically.</li>
+</ul>
+
+<h2>4. Publishers and referrals</h2>
+<ul>
+  <li>Publishers keep {{ econ.publisher_pct }}% of every call to their tools paid with purchased credits; the platform keeps {{ econ.fee_pct }}%. Rounding favours the publisher.</li>
+  <li>Referrers earn {{ econ.referral_pct }}% of what the people they refer spend with purchased credits.</li>
+  <li>Calls paid with bonus credits and calls to your own tools generate no earnings.</li>
+  <li>Earnings are held for {{ econ.hold_days }} days before they can be withdrawn via Pix (Brazil). The minimum withdrawal is {{ econ.min_withdraw | num }} credits ({{ fmt_brl(econ.min_withdraw) }}), reviewed and paid within 2 business days.</li>
+  <li>The publisher is solely responsible for the operation, content and legality of the tool and of the data it processes.</li>
+</ul>
+
+<h2>5. Prohibited use</h2>
+<p>You may not use Tollbit for illegal activities; to attack, overload or scrape third-party systems; to publish tools that collect data without a legal basis; to defraud bonuses, referrals or earnings (fake accounts, artificial calls, self-referral); or to bypass security limits.</p>
+
+<h2>6. Fraud and suspension</h2>
+<p>We may refuse withdrawals, reverse earnings obtained irregularly and suspend or close accounts involved in fraud or in breach of these Terms, stating the reason whenever the law allows.</p>
+
+<h2>7. Availability and liability</h2>
+<p>The service is provided as is. We aim for high availability but do not guarantee uninterrupted operation or specific results from tools, including third-party ones. To the maximum extent permitted by law, our liability is limited to the amount you paid Tollbit in the 3 months before the event.</p>
+
+<h2>8. Changes and contact</h2>
+<p>We may change these Terms with advance notice on the site. Price changes do not affect credits already purchased. Questions: <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>. Brazilian law applies, and the courts of the consumer's place of residence have jurisdiction.</p>
+</article>
+{% endblock %}

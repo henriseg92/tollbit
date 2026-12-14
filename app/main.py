@@ -152,10 +152,12 @@ def render(request, name, **ctx):
     cur = getattr(request.state, "currency", "USD")
     ctx.setdefault("locale", locale)
     ctx.setdefault("currency", cur)
-    ctx.setdefault("t", lambda key, **kw: i18n.t(locale, key, **kw))
+    ctx.setdefault("t", lambda key, **kw: currency.annotate_brl(i18n.t(locale, key, **kw), cur))
     ctx.setdefault("fmt_price", lambda credits: currency.format_price(credits, cur))
     ctx.setdefault("fmt_price_brl", lambda cents: currency.format_price_from_brl(cents, cur))
     ctx.setdefault("fmt_brl", lambda credits: currency.format_price(credits, "BRL"))
+    ctx.setdefault("tool_desc", lambda tool: tools_builtin.tool_description(tool, locale))
+    ctx.setdefault("param_desc", lambda slug, p: tools_builtin.param_description(slug, p, locale))
     ctx.setdefault("base_url", SITE_URL)
     ctx.setdefault("payments_enabled", payments_enabled())
     ctx.setdefault("stripe_checkout", payments.stripe_enabled())
@@ -805,11 +807,15 @@ def docs_page(request: Request):
 
 @app.get("/terms", response_class=HTMLResponse)
 def terms_page(request: Request):
-    return render(request, "terms.html", user=current_user(request))
+    loc = getattr(request.state, "locale", "pt")
+    page = "terms.html" if loc == "pt" else f"terms_{loc}.html"
+    return render(request, page, user=current_user(request))
 
 @app.get("/privacy", response_class=HTMLResponse)
 def privacy_page(request: Request):
-    return render(request, "privacy.html", user=current_user(request))
+    loc = getattr(request.state, "locale", "pt")
+    page = "privacy.html" if loc == "pt" else f"privacy_{loc}.html"
+    return render(request, page, user=current_user(request))
 
 @app.get("/admin", response_class=HTMLResponse)
 def admin_page(request: Request):
