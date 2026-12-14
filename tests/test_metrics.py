@@ -109,7 +109,8 @@ def test_mcp_handshake_and_unauthorized_are_recorded():
     assert r.status_code == 200
     assert count("mcp_initialize", "claudedesktop") == before + 1
     before_401 = count("mcp_unauthorized")
-    assert c.post("/mcp", json=init).status_code == 401
+    call = {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "time.now", "arguments": {}}}
+    assert c.post("/mcp", json=call).status_code == 401
     assert count("mcp_unauthorized") == before_401 + 1
 
 
@@ -140,3 +141,23 @@ def test_metrics_failure_never_breaks_a_request(monkeypatch):
     monkeypatch.setattr(metrics, "execute", boom)
     r = fresh().get("/?utm_source=x", headers=BROWSER)
     assert r.status_code == 200
+
+
+def test_mcp_discovery_is_public_but_calls_need_a_key():
+    c = fresh()
+    r = c.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+    assert r.status_code == 200
+    assert "api/v1/register" in r.json()["result"]["instructions"]
+    r = c.post("/mcp", json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+    assert r.status_code == 200
+    assert any(t["name"] == "time.now" for t in r.json()["result"]["tools"])
+    assert c.post("/mcp", json={"jsonrpc": "2.0", "id": 3, "method": "ping"}).json()["result"] == {}
+    assert c.post("/mcp", json={"jsonrpc": "2.0", "method": "notifications/initialized"}).status_code == 202
+    r = c.post("/mcp", json={"jsonrpc": "2.0", "id": 4, "method": "tools/call",
+                             "params": {"name": "time.now", "arguments": {}}})
+    assert r.status_code == 401
+    assert r.json()["id"] == 4 and r.json()["error"]["code"] == -32001
+    # a bad key is treated like no key: still no free calls
+    r = c.post("/mcp", headers={"Authorization": "Bearer tb_live_nope"},
+               json={"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "time.now"}})
+    assert r.status_code == 401

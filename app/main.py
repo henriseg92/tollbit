@@ -705,19 +705,27 @@ def mask_email(email):
 # ---------- MCP (JSON-RPC) ----------
 @app.post("/mcp")
 async def mcp_endpoint(request: Request):
-    user = auth.bearer_user(request)
-    if not user:
-        metrics.record("mcp_unauthorized")
-        return JSONResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32001, "message": "unauthorized: use Authorization: Bearer tb_live_..."}}, status_code=401)
     try:
         body = await request.json()
     except ValueError:
         return JSONResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}}, status_code=400)
     if not isinstance(body, dict):
         return JSONResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "invalid request (batches are not supported)"}}, status_code=400)
-    if body.get("method") == "initialize":
+    method = str(body.get("method") or "")
+    user = auth.bearer_user(request)
+    # discovery is public so MCP directories and clients can list the tools;
+    # only tools/call (which spends credits) needs an API key
+    if not user and method not in mcp.PUBLIC_METHODS and not method.startswith("notifications/"):
+        metrics.record("mcp_unauthorized")
+        return JSONResponse({"jsonrpc": "2.0", "id": body.get("id"), "error": {
+            "code": -32001,
+            "message": "unauthorized: tools/call needs Authorization: Bearer tb_live_... "
+                       "(free key with 100 bonus credits: POST https://tollbit.online/api/v1/register)"}},
+            status_code=401)
+    if method == "initialize":
         info = (body.get("params") or {}).get("clientInfo") if isinstance(body.get("params"), dict) else None
-        metrics.record("mcp_initialize", (info or {}).get("name") if isinstance(info, dict) else None, user["id"])
+        metrics.record("mcp_initialize", (info or {}).get("name") if isinstance(info, dict) else None,
+                       user["id"] if user else None)
     if "id" not in body:
         # JSON-RPC notification (e.g. notifications/initialized): no response body
         return Response(status_code=202)
@@ -754,7 +762,7 @@ def mcp_server_card():
         "$schema": "https://static.modelcontextprotocol.io/schemas/server-card.schema.json",
         "name": "tollbit",
         "description": f"Tollbit - pay-per-call marketplace for AI agent tools. Agents call tools (weather, time, hash, URL fetch, currency, Wikipedia, custom HTTP endpoints) and pay in micro-credits; publishers sell their endpoints and earn credits. 1 credit = R$ 0.01, {SIGNUP_BONUS_CREDITS} free credits on signup.",
-        "version": "1.1.0",
+        "version": "1.2.0",
         "websiteUrl": f"{SITE_URL}",
         "docsUrl": f"{SITE_URL}/docs",
         "remotes": [
@@ -768,7 +776,7 @@ def mcp_server_card():
                         {
                             "type": "http",
                             "auth_method": "bearer",
-                            "description": "API key issued at POST /api/v1/register; keys start with tb_live_",
+                            "description": "API key issued at POST /api/v1/register (keys start with tb_live_). Needed for tools/call only: initialize and tools/list are public.",
                         }
                     ],
                 },

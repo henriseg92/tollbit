@@ -3,8 +3,8 @@
 Tollbit speaks MCP: any MCP client can point at POST /mcp and call
 paid tools with the operator's API key (Authorization: Bearer tb_live_...).
 
-handle_mcp(conn, user, body) is called by app.main after authenticating
-the API key; billing goes through the central engine in app.main
+handle_mcp(conn, user, body) is called by app.main; `user` is None for the
+public discovery methods (initialize, tools/list, ping); billing goes through the central engine in app.main
 (lazy import to avoid a circular dependency at module load).
 """
 from __future__ import annotations
@@ -15,6 +15,13 @@ from typing import Any, Dict
 from app.db import query
 
 PROTOCOL_VERSION = "2025-06-18"
+# methods that work without an API key (discovery only, nothing is charged)
+PUBLIC_METHODS = ("initialize", "tools/list", "ping")
+INSTRUCTIONS = ("Tollbit: pay-per-call tools for AI agents. Listing tools is free; calling one costs "
+                "credits (1 credit = R$ 0.01) and needs an API key sent as Authorization: Bearer tb_live_... "
+                "Get a free key with 100 bonus credits: POST https://tollbit.online/api/v1/register "
+                "{\"email\": ..., \"password\": ...}. Out of credits: the error carries an x402 object "
+                "with top-up packs. Docs: https://tollbit.online/docs")
 
 
 def _rpc_error(req_id, code, message, data=None):
@@ -65,8 +72,12 @@ def handle_mcp(conn, user, body: Dict[str, Any]) -> Dict[str, Any]:
         return _rpc_result(req_id, {
             "protocolVersion": PROTOCOL_VERSION,
             "capabilities": {"tools": {"listChanged": False}},
-            "serverInfo": {"name": "tollbit", "version": "1.1.0"},
+            "serverInfo": {"name": "tollbit", "version": "1.2.0"},
+            "instructions": INSTRUCTIONS,
         })
+
+    if method == "ping":
+        return _rpc_result(req_id, {})
 
     if method == "tools/list":
         from app import tools_builtin
@@ -92,6 +103,8 @@ def handle_mcp(conn, user, body: Dict[str, Any]) -> Dict[str, Any]:
         return _rpc_result(req_id, {"tools": tools})
 
     if method == "tools/call":
+        if user is None:  # defensive: app.main already refuses anonymous calls
+            return _rpc_error(req_id, -32001, "unauthorized: tools/call needs an API key")
         name = params.get("name")
         args = params.get("arguments") or {}
         if not name:
