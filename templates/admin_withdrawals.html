@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Admin — Saques — Tollbit{% endblock %}
+{% block content %}
+<h1 style="font-size:20px;margin-bottom:18px">Saques <span class="dim" style="font-size:13px">// fila de pagamento</span></h1>
+
+<h2 class="section-title">// pendentes ({{ pending | length }})</h2>
+<div class="panel">
+<table>
+  <tr><th>#</th><th>agente</th><th>créditos</th><th>valor</th><th>método</th><th>destino</th><th>desde</th><th>ações</th></tr>
+  {% for w in pending %}
+  <tr>
+    <td class="dim">{{ w.id }}</td>
+    <td>{{ w.email }}</td>
+    <td>{{ w.credits }}</td>
+    <td class="price-tag">R$ {{ "%.2f"|format(w.credits / 100.0) }}</td>
+    <td><span class="tag {{ w.method }}">{{ w.method }}</span></td>
+    <td class="dim">{{ w.pix_key or w.stripe_account or '-' }}</td>
+    <td class="dim">{{ w.created_at[:10] }}</td>
+    <td>
+      <button class="btn btn-primary" onclick="markPaid({{ w.id }})" style="font-size:12px;padding:4px 8px">Marcar pago</button>
+      <button class="btn btn-ghost" onclick="reject({{ w.id }})" style="font-size:12px;padding:4px 8px">Rejeitar</button>
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="8" class="dim">fila vazia 🎉</td></tr>
+  {% endfor %}
+</table>
+</div>
+
+<h2 class="section-title">// processados (50 mais recentes)</h2>
+<div class="panel">
+<table>
+  <tr><th>#</th><th>agente</th><th>créditos</th><th>status</th><th>nota</th><th>data</th></tr>
+  {% for w in done %}
+  <tr>
+    <td class="dim">{{ w.id }}</td>
+    <td>{{ w.email }}</td>
+    <td>{{ w.credits }}</td>
+    <td><span class="tag {{ w.status }}">{{ w.status }}</span></td>
+    <td class="dim">{{ w.admin_note or '-' }}</td>
+    <td class="dim">{{ (w.processed_at or w.created_at)[:10] }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="6" class="dim">nada processado ainda</td></tr>
+  {% endfor %}
+</table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function api(path, body) {
+  const r = await fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body || {})});
+  const d = await r.json();
+  if (!r.ok) { alert(d.detail || 'erro'); return; }
+  location.reload();
+}
+function markPaid(id) {
+  const ext = prompt('ID da transferência (opcional):') || '';
+  api('/api/v1/admin/withdrawals/' + id + '/mark-paid?external_id=' + encodeURIComponent(ext));
+}
+function reject(id) {
+  const reason = prompt('Motivo da rejeição:') || '';
+  api('/api/v1/admin/withdrawals/' + id + '/reject', reason);
+}
+</script>
+{% endblock %}

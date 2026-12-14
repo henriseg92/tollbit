@@ -23,6 +23,7 @@
   <nav class="nav">
     <a href="/marketplace">{{ t('nav.marketplace') }}</a>
     {% if user %}<a href="/dashboard">{{ t('nav.dashboard') }}</a>{% endif %}
+    {% if user %}<a href="/withdrawals">{{ t('nav.withdrawals', default='Saque') }}</a>{% endif %}
     <a href="/docs">{{ t('nav.docs') }}</a>
     {% if user and (user.is_admin or user.is_admin == 1) %}<a href="/admin">{{ t('nav.admin') }}</a>{% endif %}
   </nav>

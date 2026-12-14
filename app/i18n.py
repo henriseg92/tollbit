@@ -19,6 +19,7 @@ DICTS = {
         # nav / base
         "nav.marketplace": "Marketplace",
         "nav.dashboard": "Dashboard",
+        "nav.withdrawals": "Withdraw",
         "nav.docs": "Docs",
         "nav.admin": "Admin",
         "nav.login": "Login",
@@ -87,6 +88,7 @@ DICTS = {
     "pt": {
         "nav.marketplace": "Marketplace",
         "nav.dashboard": "Painel",
+        "nav.withdrawals": "Saque",
         "nav.docs": "Docs",
         "nav.admin": "Admin",
         "nav.login": "Login",
@@ -150,6 +152,7 @@ DICTS = {
     "es": {
         "nav.marketplace": "Marketplace",
         "nav.dashboard": "Panel",
+        "nav.withdrawals": "Retiro",
         "nav.docs": "Docs",
         "nav.admin": "Admin",
         "nav.login": "Ingresar",

@@ -16,6 +16,7 @@ from app import mcp
 from app import tools_builtin
 from app import i18n
 from app import currency
+from app import withdrawals
 from app.config import TOPUP_PACKS, STRIPE_MODE, PLATFORM_FEE_PCT, REFERRAL_SHARE_PCT, SIGNUP_BONUS_CREDITS
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -28,12 +29,14 @@ SESSION_TTL_SECONDS = 60 * 60 * 24 * 30
 async def lifespan(app):
     from app import schema as _schema
     _schema.init_schema()
+    withdrawals.init_withdrawals_db()
     with db() as c:
         tools_builtin.seed_builtins(c)
     currency.start_fx_refresher()
     yield
 
 app = FastAPI(title="Tollbit", version="1.0.0", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
+app.include_router(withdrawals.router)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 templates = Jinja2Templates(directory=TEMPLATE_DIR)
 # global helpers available to every template (locale/currency/t come from render())
@@ -578,6 +581,26 @@ def admin_page(request: Request):
     users = query("SELECT id, email, balance_credits, total_spent_credits, created_at FROM users ORDER BY id DESC LIMIT 100")
     top_tools = query("SELECT slug, name, kind, price_credits, call_count, revenue_credits FROM tools ORDER BY call_count DESC LIMIT 20")
     return render(request, "admin.html", user=user, stats=stats, users=list(users), top_tools=list(top_tools))
+
+# ---------- web pages: withdrawals ----------
+@app.get("/withdrawals", response_class=HTMLResponse)
+def withdrawals_page(request: Request):
+    user = require_page_user(request)
+    rows = query("SELECT * FROM withdrawals WHERE user_id = ? ORDER BY id DESC LIMIT 50", (user["id"],))
+    return render(request, "withdrawals.html", user=user, withdrawals=[dict(r) for r in rows],
+                  min_credits=withdrawals.MIN_WITHDRAW_CREDITS, stripe_mode=STRIPE_MODE)
+
+@app.get("/admin/withdrawals", response_class=HTMLResponse)
+def admin_withdrawals_page(request: Request):
+    user = require_page_user(request)
+    emails = os.environ.get("TOLLBIT_ADMIN_EMAILS", "").split(",")
+    is_admin = user["is_admin"] or (user["email"] in [e.strip() for e in emails if e.strip()])
+    if not is_admin:
+        raise HTTPException(403, "admin only")
+    pending = query("SELECT w.*, u.email FROM withdrawals w JOIN users u ON u.id = w.user_id WHERE w.status = 'pending' ORDER BY w.id ASC")
+    done = query("SELECT w.*, u.email FROM withdrawals w JOIN users u ON u.id = w.user_id WHERE w.status != 'pending' ORDER BY w.id DESC LIMIT 50")
+    return render(request, "admin_withdrawals.html", user=user, pending=[dict(r) for r in pending],
+                  done=[dict(r) for r in done])
 
 # ---------- run ----------
 def run():
